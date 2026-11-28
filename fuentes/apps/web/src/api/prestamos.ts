@@ -15,6 +15,7 @@ import type {
   RegistrarDevolucion,
   RegistrarPrestamo,
 } from '@muchotexto/shared';
+import type { Carnet } from '../ui/EscanerCodigo';
 import { ErrorApi } from './cliente';
 import { simular } from './simular';
 // import { pedir } from './cliente';
@@ -93,15 +94,28 @@ const buscarEjemplarPrueba = (codigo: string) => {
 
 // ---------- Hooks que usa la pantalla ----------
 
-// RF-14.1, RF-14.2, RF-14.5 · Para conectarlo:
-//   queryFn: () => pedir<ClienteMostrador>(`/clientes/${clienteId}/mostrador`)
-export function useClienteMostrador(clienteId: number | null) {
+// RF-14.1, RF-14.2, RF-14.5 · Busca al cliente por su número o por el QR de su carnet
+// (que trae el id de la credencial). Para conectarlo:
+//   queryFn: () => pedir<ClienteMostrador>(
+//     carnet!.tipo === 'credencial' ? `/credenciales/${carnet!.id}/cliente` : `/clientes/${carnet!.id}/mostrador`)
+export function useClienteMostrador(carnet: Carnet | null) {
   return useQuery({
-    queryKey: ['mostrador', 'cliente', clienteId],
-    enabled: clienteId !== null,
+    queryKey: ['mostrador', 'cliente', carnet?.tipo, carnet?.id],
+    enabled: carnet !== null,
+    // Si no existe, no tiene sentido volver a intentar
+    retry: (intentos, error) => !(error instanceof ErrorApi && error.codigo === 'NO_ENCONTRADO') && intentos < 1,
     queryFn: async () => {
-      const c = clientes.get(clienteId!);
-      if (!c) throw new ErrorApi('NO_ENCONTRADO', `No existe un cliente con el número ${clienteId}.`);
+      const { tipo, id } = carnet!;
+      const c =
+        tipo === 'credencial'
+          ? [...clientes.values()].find((x) => x.credencial?.credencial_id === id)
+          : clientes.get(id);
+      if (!c) {
+        throw new ErrorApi(
+          'NO_ENCONTRADO',
+          tipo === 'credencial' ? `No existe un carnet con el número ${id}.` : `No existe un cliente con el número ${id}.`,
+        );
+      }
       return simular(evaluar(c));
     },
   });

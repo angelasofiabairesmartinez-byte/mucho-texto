@@ -1,13 +1,13 @@
 // Pestaña "Préstamo" · RF-14.1, RF-14.2, RF-14.3, RF-14.4, RF-14.5
 // Formulario con React Hook Form + el MISMO esquema Zod que valida la API (packages/shared).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { RegistrarPrestamo, type EjemplarMostrador } from '@muchotexto/shared';
 import { useBuscarEjemplar, useClienteMostrador, useRegistrarPrestamo } from '../../api/prestamos';
 import { Boton } from '../../ui/Boton';
 import { Campo } from '../../ui/Campo';
-import { EscanerCodigo, numeroDeCodigo } from '../../ui/EscanerCodigo';
+import { EscanerCodigo, leerCarnet, type Carnet } from '../../ui/EscanerCodigo';
 import { Mensaje } from '../../ui/Mensaje';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { fecha } from '../../ui/formato';
@@ -18,29 +18,38 @@ const vacio = { ejemplares: [] as number[], observacion: undefined };
 export function Prestamo() {
   const form = useForm<RegistrarPrestamo>({ resolver: zodResolver(RegistrarPrestamo), defaultValues: vacio });
   const { errors } = form.formState;
-  const clienteId = form.watch('clienteId') ?? null;
   const ids = form.watch('ejemplares');
+
+  // Cómo se identificó al cliente: QR del carnet o número escrito
+  const [carnet, setCarnet] = useState<Carnet | null>(null);
 
   // Datos para mostrar cada libro de la lista (el formulario solo guarda los ids)
   const [detalles, setDetalles] = useState<Record<number, EjemplarMostrador>>({});
   const [aviso, setAviso] = useState<string | null>(null);
 
-  const cliente = useClienteMostrador(clienteId);
+  const cliente = useClienteMostrador(carnet);
+
+  // Cuando llega el cliente, su id pasa al formulario del préstamo
+  const clienteEncontrado = cliente.data?.cliente_id;
+  useEffect(() => {
+    if (clienteEncontrado) form.setValue('clienteId', clienteEncontrado);
+  }, [clienteEncontrado, form]);
   const buscar = useBuscarEjemplar();
   const registrar = useRegistrarPrestamo();
 
-  function empezarDeNuevo(nuevoCliente?: number) {
-    form.reset({ ...vacio, clienteId: nuevoCliente });
+  function empezarDeNuevo(nuevo: Carnet | null = null) {
+    setCarnet(nuevo);
+    form.reset(vacio);
     setDetalles({});
     setAviso(null);
     registrar.reset();
   }
 
-  // RF-14.1 Identificar al cliente (QR del carnet o número escrito)
+  // RF-14.1 Identificar al cliente (QR del carnet "MT-CRED-15" o número de cliente escrito)
   function identificar(codigo: string) {
-    const id = numeroDeCodigo(codigo);
-    if (id === null) return setAviso('Ese código no tiene un número de cliente.');
-    empezarDeNuevo(id);
+    const leido = leerCarnet(codigo);
+    if (!leido) return setAviso(`"${codigo}" no es un carnet válido. Escanea el QR del carnet o escribe el número del cliente.`);
+    empezarDeNuevo(leido);
   }
 
   // RF-14.3 Agregar ejemplares
@@ -75,9 +84,9 @@ export function Prestamo() {
   return (
     <div className="space-y-4">
       {/* Paso 1: cliente */}
-      {clienteId === null ? (
+      {carnet === null ? (
         <Tarjeta titulo="1. Cliente">
-          <EscanerCodigo etiqueta="Carnet del cliente" placeholder="Escanea el QR o escribe el número" onCodigo={identificar} />
+          <EscanerCodigo etiqueta="Carnet del cliente" placeholder="Escanea el QR o escribe el número del cliente" onCodigo={identificar} />
         </Tarjeta>
       ) : (
         <>

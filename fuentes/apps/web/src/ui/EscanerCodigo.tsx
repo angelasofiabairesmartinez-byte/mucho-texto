@@ -102,10 +102,15 @@ export function EscanerCodigo({ etiqueta, placeholder, textoBoton = 'Buscar', oc
   );
 }
 
-// El QR del carnet puede traer texto alrededor del número (ej. "MT-CLIENTE-12").
-// Se toma el último número que aparezca. PENDIENTE: confirmar el formato con Bloque 3 (pantalla 08).
-export function numeroDeCodigo(codigo: string): number | null {
-  const numeros = codigo.match(/\d+/g);
-  const n = numeros ? Number(numeros[numeros.length - 1]) : NaN;
-  return Number.isSafeInteger(n) && n > 0 ? n : null;
+// Carnet del cliente (formato acordado con Bloque 3, pantalla 08):
+//   - QR del carnet: "MT-CRED-{credencial_id}", ej. MT-CRED-15 -> id de la CREDENCIAL
+//   - Número escrito a mano: id del CLIENTE
+export type Carnet = { tipo: 'credencial' | 'cliente'; id: number };
+
+export function leerCarnet(codigo: string): Carnet | null {
+  const texto = codigo.trim();
+  const qr = /^MT-CRED-(\d+)$/i.exec(texto);
+  if (qr) return { tipo: 'credencial', id: Number(qr[1]) };
+  if (/^\d+$/.test(texto) && Number(texto) > 0) return { tipo: 'cliente', id: Number(texto) };
+  return null;
 }
