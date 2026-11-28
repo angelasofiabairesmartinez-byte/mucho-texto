@@ -72,7 +72,7 @@ export function EscanerCodigo({ etiqueta, placeholder, textoBoton = 'Buscar', oc
   return (
     <div className="space-y-2">
       <form onSubmit={enviar} className="flex flex-wrap items-end gap-2">
-        <label className="min-w-0 flex-1 space-y-1">
+        <label className="w-full space-y-1 sm:w-auto sm:min-w-0 sm:flex-1">
           <span className="text-sm font-medium">{etiqueta}</span>
           <input
             value={texto}

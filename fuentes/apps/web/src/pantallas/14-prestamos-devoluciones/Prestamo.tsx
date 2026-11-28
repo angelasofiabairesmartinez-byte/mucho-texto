@@ -1,28 +1,37 @@
 // Pestaña "Préstamo" · RF-14.1, RF-14.2, RF-14.3, RF-14.4, RF-14.5
+// Formulario con React Hook Form + el MISMO esquema Zod que valida la API (packages/shared).
 import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { RegistrarPrestamo, type EjemplarMostrador } from '@muchotexto/shared';
 import { useBuscarEjemplar, useClienteMostrador, useRegistrarPrestamo } from '../../api/prestamos';
 import { Boton } from '../../ui/Boton';
+import { Campo } from '../../ui/Campo';
 import { EscanerCodigo, numeroDeCodigo } from '../../ui/EscanerCodigo';
 import { Mensaje } from '../../ui/Mensaje';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { fecha } from '../../ui/formato';
 import { TarjetaCliente } from './TarjetaCliente';
 
+const vacio = { ejemplares: [] as number[], observacion: undefined };
+
 export function Prestamo() {
-  const [clienteId, setClienteId] = useState<number | null>(null);
-  const [lista, setLista] = useState<EjemplarMostrador[]>([]);
-  const [observacion, setObservacion] = useState('');
+  const form = useForm<RegistrarPrestamo>({ resolver: zodResolver(RegistrarPrestamo), defaultValues: vacio });
+  const { errors } = form.formState;
+  const clienteId = form.watch('clienteId') ?? null;
+  const ids = form.watch('ejemplares');
+
+  // Datos para mostrar cada libro de la lista (el formulario solo guarda los ids)
+  const [detalles, setDetalles] = useState<Record<number, EjemplarMostrador>>({});
   const [aviso, setAviso] = useState<string | null>(null);
 
   const cliente = useClienteMostrador(clienteId);
   const buscar = useBuscarEjemplar();
   const registrar = useRegistrarPrestamo();
 
-  function empezarDeNuevo(nuevoCliente: number | null) {
-    setClienteId(nuevoCliente);
-    setLista([]);
-    setObservacion('');
+  function empezarDeNuevo(nuevoCliente?: number) {
+    form.reset({ ...vacio, clienteId: nuevoCliente });
+    setDetalles({});
     setAviso(null);
     registrar.reset();
   }
@@ -40,29 +49,26 @@ export function Prestamo() {
     registrar.reset();
     buscar.mutate(codigo, {
       onSuccess: (e) => {
-        if (lista.some((x) => x.ejemplar_id === e.ejemplar_id)) return setAviso(`"${e.titulo}" ya está en la lista.`);
+        const actuales = form.getValues('ejemplares');
+        if (actuales.includes(e.ejemplar_id)) return setAviso(`"${e.titulo}" ya está en la lista.`);
         if (e.estado !== 'Disponible') return setAviso(`"${e.titulo}" no se puede prestar: está ${e.estado.toLowerCase()}.`);
-        setLista((l) => [...l, e]);
+        setDetalles((d) => ({ ...d, [e.ejemplar_id]: e }));
+        form.setValue('ejemplares', [...actuales, e.ejemplar_id], { shouldValidate: form.formState.isSubmitted });
       },
       onError: (err) => setAviso(err.message),
     });
   }
 
-  // RF-14.4 Registrar préstamo (se valida con el mismo esquema que usa la API)
-  function registrarPrestamo() {
-    const datos = RegistrarPrestamo.safeParse({
-      clienteId,
-      ejemplares: lista.map((e) => e.ejemplar_id),
-      observacion: observacion.trim() || undefined,
-    });
-    if (!datos.success) return setAviso(datos.error.issues[0]?.message ?? 'Revisa los datos.');
-    registrar.mutate(datos.data, {
-      onSuccess: () => {
-        setLista([]);
-        setObservacion('');
-      },
-    });
+  function quitar(id: number) {
+    form.setValue('ejemplares', form.getValues('ejemplares').filter((x) => x !== id), { shouldValidate: form.formState.isSubmitted });
   }
+
+  // RF-14.4 Registrar préstamo
+  const enviar = form.handleSubmit((datos) =>
+    registrar.mutate(datos, {
+      onSuccess: () => form.reset({ ...vacio, clienteId: datos.clienteId }),
+    }),
+  );
 
   const puedePrestar = cliente.data?.puede_prestar === true;
 
@@ -79,10 +85,10 @@ export function Prestamo() {
           {cliente.isError && (
             <Mensaje tipo="error">
               {cliente.error.message}{' '}
-              <button type="button" className="underline" onClick={() => empezarDeNuevo(null)}>Intentar con otro</button>
+              <button type="button" className="underline" onClick={() => empezarDeNuevo()}>Intentar con otro</button>
             </Mensaje>
           )}
-          {cliente.data && <TarjetaCliente cliente={cliente.data} cambiar={() => empezarDeNuevo(null)} />}
+          {cliente.data && <TarjetaCliente cliente={cliente.data} cambiar={() => empezarDeNuevo()} />}
         </>
       )}
 
@@ -98,53 +104,50 @@ export function Prestamo() {
               onCodigo={agregar}
             />
 
-            {lista.length === 0 ? (
-              <p className="text-sm text-stone-500">Todavía no hay libros en la lista.</p>
-            ) : (
-              <ul className="divide-y divide-stone-100 rounded-md border border-stone-200">
-                {lista.map((e) => (
-                  <li key={e.ejemplar_id} className="flex items-center justify-between gap-3 px-3 py-2">
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{e.titulo}</p>
-                      <p className="text-xs text-stone-500">Ejemplar #{e.ejemplar_id} · {e.codigo_barras}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setLista((l) => l.filter((x) => x.ejemplar_id !== e.ejemplar_id))}
-                      className="text-sm text-red-700 underline"
-                    >
-                      Quitar
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <form onSubmit={enviar} className="space-y-3">
+              {ids.length === 0 ? (
+                <p className="text-sm text-stone-500">Todavía no hay libros en la lista.</p>
+              ) : (
+                <ul className="divide-y divide-stone-100 rounded-md border border-stone-200">
+                  {ids.map((id) => (
+                    <li key={id} className="flex items-center justify-between gap-3 px-3 py-2">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{detalles[id]?.titulo ?? `Ejemplar #${id}`}</p>
+                        <p className="text-xs text-stone-500">Ejemplar #{id} · {detalles[id]?.codigo_barras}</p>
+                      </div>
+                      <button type="button" onClick={() => quitar(id)} className="text-sm text-red-700 underline">
+                        Quitar
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {errors.ejemplares && <p className="text-sm text-red-700">{errors.ejemplares.message}</p>}
 
-            <label className="block space-y-1">
-              <span className="text-sm font-medium">Observación (opcional)</span>
-              <input
-                value={observacion}
-                onChange={(e) => setObservacion(e.target.value)}
+              <Campo
+                etiqueta="Observación (opcional)"
                 maxLength={200}
-                className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
+                error={errors.observacion?.message}
+                {...form.register('observacion', { setValueAs: (v: string) => v?.trim() || undefined })}
               />
-            </label>
 
-            <Boton type="button" onClick={registrarPrestamo} disabled={registrar.isPending || lista.length === 0}>
-              {registrar.isPending ? 'Guardando…' : `Registrar préstamo (${lista.length})`}
-            </Boton>
+              <Boton type="submit" disabled={registrar.isPending}>
+                {registrar.isPending ? 'Guardando…' : `Registrar préstamo (${ids.length})`}
+              </Boton>
+            </form>
           </div>
         </Tarjeta>
       )}
 
       <div aria-live="polite" className="space-y-2">
         {aviso && <Mensaje tipo="error">{aviso}</Mensaje>}
+        {errors.clienteId && <Mensaje tipo="error">{errors.clienteId.message}</Mensaje>}
         {registrar.isError && <Mensaje tipo="error">{registrar.error.message}</Mensaje>}
         {registrar.isSuccess && (
           <Mensaje tipo="exito">
             Préstamo <strong>#{registrar.data.prestamo_id}</strong> registrado. Debe devolverse a más tardar el{' '}
             <strong>{fecha(registrar.data.fecha_vencimiento)}</strong>.{' '}
-            <button type="button" className="underline" onClick={() => empezarDeNuevo(null)}>Atender a otro cliente</button>
+            <button type="button" className="underline" onClick={() => empezarDeNuevo()}>Atender a otro cliente</button>
           </Mensaje>
         )}
       </div>
