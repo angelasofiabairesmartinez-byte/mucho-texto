@@ -8,6 +8,7 @@ import type {
   SolicitudRegistrada,
 } from '@muchotexto/shared';
 import { pedir } from './cliente';
+import { recursosDePrueba } from './cuenta';
 import { simular } from './simular';
 
 // ============================================================
@@ -50,8 +51,8 @@ async function fichaDePrueba(id: number): Promise<LibroFicha> {
         ].filter((s) => s.disponibles > 0)
       : [],
     recursos: [
-      ...(libro.tiene_texto ? [{ recurso_id: id * 10 + 1, tipo: 'T' as const }] : []),
-      ...(libro.tiene_audio ? [{ recurso_id: id * 10 + 2, tipo: 'A' as const }] : []),
+      ...(libro.tiene_texto && recursosDePrueba.texto[id] ? [{ recurso_id: recursosDePrueba.texto[id][0], tipo: 'T' as const }] : []),
+      ...(libro.tiene_audio && recursosDePrueba.audio[id] ? [{ recurso_id: recursosDePrueba.audio[id][0], tipo: 'A' as const }] : []),
     ],
     resenas: { promedio, total: resenas.length, lista: resenas },
     cliente: {
