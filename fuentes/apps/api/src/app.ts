@@ -8,6 +8,8 @@ import { manejarErrores, noEncontrado } from './compartido/errores.js';
 import { rutasCatalogo } from './modulos/catalogo/catalogo.rutas.js';
 import { rutasPrestamos } from './modulos/prestamos/prestamos.rutas.js';
 import { auth } from './compartido/auth.js';
+import { rutasClientes } from './modulos/clientes/clientes.rutas.js';
+import { rutasDigital } from './modulos/digital/digital.rutas.js';
 
 export const app = express();
 app.use(cors({ origin: process.env.WEB_URL ?? 'http://localhost:5173', credentials: true }));
@@ -27,6 +29,8 @@ app.get('/api/salud', async (_req, res) => {
 // Módulos: agregar aquí cada nuevo Router
 app.use('/api', rutasCatalogo);
 app.use('/api', rutasPrestamos);
+app.use('/api', rutasClientes);
+app.use('/api', rutasDigital);
 
 // Swagger en /api/docs (después de registrar los módulos)
 app.get('/api/docs.json', (_req, res) => res.json(especificacion()));

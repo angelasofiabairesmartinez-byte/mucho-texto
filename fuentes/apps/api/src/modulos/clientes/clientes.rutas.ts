@@ -1,0 +1,404 @@
+
+import { Router } from 'express';
+import { documentar } from '../../compartido/docs.js';
+import { ErrorApp } from '../../compartido/errores.js';
+import { requiereRol } from '../../compartido/rol.js';
+import {
+  obtenerHistorialCliente,
+  obtenerBibliotecaDigital,
+  obtenerCatalogoDigital,
+  obtenerPrestamosRetrasados,
+  obtenerPrestamosVigentes,
+  obtenerMultasPendientes,
+  obtenerReservasPendientes,
+  obtenerFacturas,
+  obtenerLimitePrestamosCliente,
+  obtenerInventarioSucursales,
+  obtenerListaDeseos,
+  obtenerCredencialesClientesInactivas,
+  obtenerCredencialesEmpleados,
+  obtenerVentasPorCanal,
+} from './clientes.servicio.js';
+
+import {
+  CredencialClienteInactiva as EsquemaCredencialClienteInactiva,
+  CredencialEmpleado as EsquemaCredencialEmpleado,
+  EsquemaPrestamoVigente,
+  EsquemaPrestamoRetrasado,
+  EsquemaMovimientoHistorial,
+  EsquemaRecursoBibliotecaDigital,
+  EsquemaLibroCatalogoDigital,
+  EsquemaLibroListaDeseos,
+  EsquemaVentaPorCanal,
+  EsquemaMultasPendientesCliente,
+  EsquemaFactura,
+  EsquemaInventarioSucursal,
+  EsquemaLimitePrestamosCliente,
+  EsquemaReservaPendienteCliente,
+} from '@muchotexto/shared';
+
+export const rutasClientes = Router();
+
+// GET: préstamos vigentes
+documentar({
+  metodo: 'get',
+  ruta: '/api/mi-cuenta/prestamos/vigentes',
+  modulo: 'Clientes',
+  resumen: 'Consultar los préstamos vigentes del cliente autenticado',
+  respuesta: EsquemaPrestamoVigente.array(),
+});
+
+rutasClientes.get(
+  '/mi-cuenta/prestamos/vigentes',
+  requiereRol(),
+  async (req, res) => {
+    const clienteId = req.usuario?.clienteId;
+
+    if (!clienteId) {
+      throw new ErrorApp(
+        403,
+        'PERFIL_NO_CLIENTE',
+        'La cuenta no está vinculada a un cliente'
+      );
+    }
+
+    const prestamos = await obtenerPrestamosVigentes(clienteId);
+
+    res.json({
+      ok: true,
+      data: prestamos,
+    });
+  }
+);
+
+// GET: préstamos retrasados
+documentar({
+  metodo: 'get',
+  ruta: '/api/mi-cuenta/prestamos/retrasados',
+  modulo: 'Clientes',
+  resumen: 'Consultar los préstamos retrasados del cliente autenticado',
+  respuesta: EsquemaPrestamoRetrasado.array(),
+});
+
+rutasClientes.get(
+  '/mi-cuenta/prestamos/retrasados',
+  requiereRol(),
+  async (req, res) => {
+    const clienteId = req.usuario?.clienteId;
+
+    if (!clienteId) {
+      throw new ErrorApp(
+        403,
+        'PERFIL_NO_CLIENTE',
+        'La cuenta no está vinculada a un cliente'
+      );
+    }
+
+    const prestamos = await obtenerPrestamosRetrasados(clienteId);
+
+    res.json({
+      ok: true,
+      data: prestamos,
+    });
+  }
+);
+
+// GET: historial del cliente
+documentar({
+  metodo: 'get',
+  ruta: '/api/mi-cuenta/historial',
+  modulo: 'Clientes',
+  resumen: 'Consultar el historial de compras y préstamos del cliente autenticado',
+  respuesta: EsquemaMovimientoHistorial.array(),
+});
+
+rutasClientes.get(
+  '/mi-cuenta/historial',
+  requiereRol(),
+  async (req, res) => {
+    const clienteId = req.usuario?.clienteId;
+
+    if (!clienteId) {
+      throw new ErrorApp(
+        403,
+        'PERFIL_NO_CLIENTE',
+        'La cuenta no está vinculada a un cliente'
+      );
+    }
+
+    const historial = await obtenerHistorialCliente(clienteId);
+
+    res.json({
+      ok: true,
+      data: historial,
+    });
+  }
+
+);
+
+// GET: biblioteca digital del cliente
+documentar({
+  metodo: 'get',
+  ruta: '/api/mi-cuenta/biblioteca-digital',
+  modulo: 'Clientes',
+  resumen: 'Consultar los recursos y el progreso de lectura del cliente',
+  respuesta: EsquemaRecursoBibliotecaDigital.array(),
+});
+
+rutasClientes.get(
+  '/mi-cuenta/biblioteca-digital',
+  requiereRol(),
+  async (req, res) => {
+    const clienteId = req.usuario?.clienteId;
+
+    if (!clienteId) {
+      throw new ErrorApp(
+        403,
+        'PERFIL_NO_CLIENTE',
+        'La cuenta no está vinculada a un cliente'
+      );
+    }
+
+    const biblioteca = await obtenerBibliotecaDigital(clienteId);
+
+    res.json({
+      ok: true,
+      data: biblioteca,
+    });
+  }
+);
+
+// GET: catálogo de recursos digitales
+documentar({
+  metodo: 'get',
+  ruta: '/api/catalogo-digital',
+  modulo: 'Catálogo digital',
+  resumen: 'Consultar libros disponibles en formato digital',
+  respuesta: EsquemaLibroCatalogoDigital.array(),
+});
+
+rutasClientes.get('/catalogo-digital', async (_req, res) => {
+  const libros = await obtenerCatalogoDigital();
+
+  res.json({
+    ok: true,
+    data: libros,
+  });
+});
+
+// GET: lista de deseos del cliente
+documentar({
+  metodo: 'get',
+  ruta: '/api/mi-cuenta/lista-deseos',
+  modulo: 'Clientes',
+  resumen: 'Consultar la lista de deseos del cliente autenticado',
+  respuesta: EsquemaLibroListaDeseos.array(),
+});
+
+rutasClientes.get(
+  '/mi-cuenta/lista-deseos',
+  requiereRol(),
+  async (req, res) => {
+    const clienteId = req.usuario?.clienteId;
+
+    if (!clienteId) {
+      throw new ErrorApp(
+        403,
+        'PERFIL_NO_CLIENTE',
+        'La cuenta no está vinculada a un cliente'
+      );
+    }
+
+    const lista = await obtenerListaDeseos(clienteId);
+
+    res.json({
+      ok: true,
+      data: lista,
+    });
+  }
+);
+
+documentar({
+  metodo: 'get',
+  ruta: '/api/reportes/ventas-por-canal',
+  modulo: 'Reportes',
+  resumen: 'Consultar ventas mensuales agrupadas por canal',
+  respuesta: EsquemaVentaPorCanal.array(),
+});
+
+rutasClientes.get(
+  '/reportes/ventas-por-canal',
+  requiereRol('Administrador', 'Gerente'),
+  async (_req, res) => {
+    res.json({
+      ok: true,
+      data: await obtenerVentasPorCanal(),
+    });
+  },
+);
+
+
+documentar({
+  metodo: 'get',
+  ruta: '/api/mi-cuenta/multas/pendientes',
+  modulo: 'Clientes',
+  resumen: 'Consultar las multas pendientes del cliente autenticado',
+  respuesta: EsquemaMultasPendientesCliente.nullable(),
+});
+
+rutasClientes.get(
+  '/mi-cuenta/multas/pendientes',
+  requiereRol(),
+  async (req, res) => {
+    const clienteId = req.usuario?.clienteId;
+
+    if (!clienteId) {
+      throw new ErrorApp(
+        403,
+        'SIN_PERFIL_CLIENTE',
+        'La cuenta no tiene un perfil de cliente',
+      );
+    }
+
+    res.json({
+      ok: true,
+      data: await obtenerMultasPendientes(clienteId),
+    });
+  },
+);
+
+documentar({
+  metodo: 'get',
+  ruta: '/api/reportes/facturas',
+  modulo: 'Reportes',
+  resumen: 'Consultar facturas con totales, formas de pago y estado de pago',
+  respuesta: EsquemaFactura.array(),
+});
+
+rutasClientes.get(
+  '/reportes/facturas',
+  requiereRol('Administrador', 'Gerente'),
+  async (_req, res) => {
+    res.json({
+      ok: true,
+      data: await obtenerFacturas(),
+    });
+  },
+);
+
+documentar({
+  metodo: 'get',
+  ruta: '/api/reportes/inventario-sucursales',
+  modulo: 'Reportes',
+  resumen: 'Consultar existencias y distribución de inventario por sucursal',
+  respuesta: EsquemaInventarioSucursal.array(),
+});
+
+rutasClientes.get(
+  '/reportes/inventario-sucursales',
+  requiereRol('Administrador', 'Gerente'),
+  async (_req, res) => {
+    res.json({
+      ok: true,
+      data: await obtenerInventarioSucursales(),
+    });
+  },
+);
+
+documentar({
+  metodo: 'get',
+  ruta: '/api/mi-cuenta/limite-prestamos',
+  modulo: 'Clientes',
+  resumen: 'Consultar el límite de préstamos y la elegibilidad del cliente autenticado',
+  respuesta: EsquemaLimitePrestamosCliente.nullable(),
+});
+
+rutasClientes.get(
+  '/mi-cuenta/limite-prestamos',
+  requiereRol(),
+  async (req, res) => {
+    const clienteId = req.usuario?.clienteId;
+
+    if (!clienteId) {
+      throw new ErrorApp(
+        403,
+        'SIN_PERFIL_CLIENTE',
+        'La cuenta no tiene un perfil de cliente',
+      );
+    }
+
+    res.json({
+      ok: true,
+      data: await obtenerLimitePrestamosCliente(clienteId),
+    });
+  },
+);
+
+documentar({
+  metodo: 'get',
+  ruta: '/api/mi-cuenta/reservas/pendientes',
+  modulo: 'Clientes',
+  resumen: 'Consultar las reservas pendientes y la posición del cliente en la fila',
+  respuesta: EsquemaReservaPendienteCliente.array(),
+});
+
+rutasClientes.get(
+  '/mi-cuenta/reservas/pendientes',
+  requiereRol(),
+  async (req, res) => {
+    const clienteId = req.usuario?.clienteId;
+
+    if (!clienteId) {
+      throw new ErrorApp(
+        403,
+        'SIN_PERFIL_CLIENTE',
+        'La cuenta no tiene un perfil de cliente',
+      );
+    }
+
+    res.json({
+      ok: true,
+      data: await obtenerReservasPendientes(clienteId),
+    });
+  },
+);
+
+// GET: credenciales inactivas de clientes
+documentar({
+  metodo: 'get',
+  ruta: '/api/reportes/credenciales-clientes-inactivas',
+  modulo: 'Reportes',
+  resumen: 'Consultar credenciales de clientes inactivas, suspendidas o vencidas',
+  respuesta: EsquemaCredencialClienteInactiva.array(),
+});
+
+rutasClientes.get(
+  '/reportes/credenciales-clientes-inactivas',
+  requiereRol('Administrador', 'Gerente'),
+  async (_req, res) => {
+    res.json({
+      ok: true,
+      data: await obtenerCredencialesClientesInactivas(),
+    });
+  },
+);
+
+// GET: credenciales de empleados
+documentar({
+  metodo: 'get',
+  ruta: '/api/reportes/credenciales-empleados',
+  modulo: 'Reportes',
+  resumen: 'Consultar empleados, sus cuentas y las credenciales que han emitido',
+  respuesta: EsquemaCredencialEmpleado.array(),
+});
+
+rutasClientes.get(
+  '/reportes/credenciales-empleados',
+  requiereRol('Administrador', 'Gerente'),
+  async (_req, res) => {
+    res.json({
+      ok: true,
+      data: await obtenerCredencialesEmpleados(),
+    });
+  },
+);

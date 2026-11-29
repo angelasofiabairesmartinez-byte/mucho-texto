@@ -10,4 +10,8 @@ export const RegistrarPrestamo = z.object({
 });
 export type RegistrarPrestamo = z.infer<typeof RegistrarPrestamo>;
 
-export type PrestamoRegistrado = { prestamo_id: number };
+export const EsquemaPrestamoRegistrado = z.object({
+  prestamo_id: z.number().int().positive(),
+});
+
+export type PrestamoRegistrado = z.infer<typeof EsquemaPrestamoRegistrado>;

@@ -1,5 +1,11 @@
 // Único lugar del módulo que habla con la base de datos.
-import type { BuscarLibros, FiltrosCatalogo, LibroResumen } from '@muchotexto/shared';
+import type {
+  BuscarLibros,
+  FiltrosCatalogo,
+  LibroResumen,
+  LibroRanking,
+} from '@muchotexto/shared';
+
 import { prisma } from '../../compartido/db.js';
 
 const parecido = (t?: string) => (t ? `%${t}%` : null);
@@ -42,3 +48,23 @@ export async function filtrosCatalogo(): Promise<FiltrosCatalogo> {
     formatos: formatos.map((f) => f.nombre),
   };
 }
+
+
+export async function obtenerRankingLibros(): Promise<LibroRanking[]> {
+  return prisma.$queryRaw<LibroRanking[]>`
+    SELECT
+      libro_id,
+      titulo,
+      CAST(cantidad_prestamos AS INT) AS cantidad_prestamos,
+      CAST(cantidad_ventas AS INT) AS cantidad_ventas,
+      CAST(calificacion_promedio AS FLOAT) AS calificacion_promedio,
+      CAST(total_resenas AS INT) AS total_resenas,
+      CAST(ranking_prestamos AS INT) AS ranking_prestamos,
+      CAST(ranking_ventas AS INT) AS ranking_ventas,
+      CAST(ranking_calificacion AS INT) AS ranking_calificacion,
+      CAST(ranking_general AS INT) AS ranking_general
+    FROM dbo.vw_ranking_libros
+    ORDER BY ranking_general, titulo;
+  `;
+}
+
