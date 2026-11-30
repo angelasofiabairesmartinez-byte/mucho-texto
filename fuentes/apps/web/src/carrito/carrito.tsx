@@ -9,6 +9,7 @@ type Carrito = {
   cantidad: number;
   agregar: (item: Omit<ItemCarrito, 'cantidad'>) => void;
   quitar: (libroId: number) => void;
+  cambiarCantidad: (libroId: number, cantidad: number) => void;
   vaciar: () => void;
 };
 
@@ -45,6 +46,8 @@ export function ProveedorCarrito({ children }: { children: ReactNode }) {
           : [...actual, { ...nuevo, cantidad: 1 }];
       }),
     quitar: (libroId) => setItems((actual) => actual.filter((i) => i.libro_id !== libroId)),
+    cambiarCantidad: (libroId, cantidad) =>
+      setItems((actual) => actual.map((i) => (i.libro_id === libroId ? { ...i, cantidad: Math.max(1, cantidad) } : i))),
     vaciar: () => setItems([]),
   };
 
