@@ -10,6 +10,7 @@ import { rutasPrestamos } from './modulos/prestamos/prestamos.rutas.js';
 import { auth } from './compartido/auth.js';
 import { rutasClientes } from './modulos/clientes/clientes.rutas.js';
 import { rutasDigital } from './modulos/digital/digital.rutas.js';
+import { requiereRol } from './compartido/rol.js';
 
 export const app = express();
 app.use(cors({ origin: process.env.WEB_URL ?? 'http://localhost:5173', credentials: true }));
@@ -24,6 +25,14 @@ app.get('/api/salud', async (_req, res) => {
   } catch {
     res.status(503).json({ ok: false, error: { codigo: 'DB_CAIDA', mensaje: 'Sin conexión a la base de datos' } });
   }
+});
+
+// Devuelve los datos del usuario autenticado y su rol real.
+app.get('/api/sesion', requiereRol(), (req, res) => {
+  res.json({
+    ok: true,
+    data: req.usuario,
+  });
 });
 
 // Módulos: agregar aquí cada nuevo Router
