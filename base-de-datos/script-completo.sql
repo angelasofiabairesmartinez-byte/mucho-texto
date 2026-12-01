@@ -2216,6 +2216,51 @@ RETURN
 );
 GO
 
+-- >>> Funciones/fn_precio_con_descuento.sql
+/* ============================================================
+   Función: dbo.fn_precio_con_descuento
+   Autor: Ángel Fabricio          Fecha: 2026-11-30
+   Descripción: Calcula el precio de venta de un libro con un descuento
+                (PORCENTAJE o MONTO_FIJO) si está activo y vigente hoy.
+                Nunca devuelve menos de 0.
+   Parámetros: @libro_id (id del libro), @descuento_id (opcional)
+   Devuelve: DECIMAL(10,2), el precio con descuento; el precio normal si no
+             hay descuento o este no aplica; NULL si el libro no existe o
+             no tiene precio de venta
+   ============================================================ */
+CREATE OR ALTER FUNCTION dbo.fn_precio_con_descuento (@libro_id INT, @descuento_id INT = NULL)
+RETURNS DECIMAL(10,2)
+AS
+BEGIN
+    DECLARE @hoy DATE = CAST(GETDATE() AS DATE);
+    DECLARE @precio DECIMAL(10,2);
+    DECLARE @resultado DECIMAL(10,2);
+
+    SELECT @precio = l.precio_venta
+    FROM dbo.libro l
+    WHERE l.id = @libro_id;
+
+    IF @precio IS NULL
+        RETURN NULL;
+
+    SET @resultado = @precio;
+
+    SELECT @resultado = CASE WHEN d.tipo_descuento = N'PORCENTAJE'
+                             THEN @precio - ROUND(@precio * d.valor / 100.0, 2)
+                             ELSE @precio - d.valor END
+    FROM dbo.descuento d
+    WHERE d.id = @descuento_id
+      AND d.estado = 1
+      AND d.fecha_inicio <= @hoy
+      AND (d.fecha_fin IS NULL OR d.fecha_fin >= @hoy);
+
+    IF @resultado < 0
+        SET @resultado = 0;
+
+    RETURN @resultado;
+END
+GO
+
 -- >>> Funciones/fn_prestamos_activos_cliente.sql
 /* ============================================================
    Función: dbo.fn_prestamos_activos_cliente
@@ -2278,6 +2323,88 @@ BEGIN
     WHERE c.id = @cliente_id;
 
     RETURN ISNULL(@resultado, 0);
+END
+GO
+
+-- >>> Procedimientos/sp_cancelar_reserva.sql
+/* ============================================================
+   Procedimiento: dbo.sp_cancelar_reserva
+   Autor: Ángel Fabricio          Fecha: 2026-11-30
+   Descripción: Cancela una reserva PENDIENTE. Si tenía un ejemplar
+                apartado (estado Reservado), el ejemplar pasa a la
+                siguiente reserva en espera del mismo libro; si no hay
+                otra, vuelve a Disponible.
+   Parámetros: @reserva_id
+   Devuelve: reserva_id, estado (CANCELADA)
+   Errores: 50001 La reserva no existe, 50002 La reserva ya fue
+            atendida, cancelada o venció y no se puede cancelar
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_cancelar_reserva
+    @reserva_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @estado_disponible INT = (SELECT id FROM dbo.estadoejemplar WHERE nombre = N'Disponible');
+    DECLARE @estado_reservado INT = (SELECT id FROM dbo.estadoejemplar WHERE nombre = N'Reservado');
+    DECLARE @estado NVARCHAR(30);
+    DECLARE @ejemplar_id INT;
+    DECLARE @libro_id INT;
+    DECLARE @siguiente_id INT;
+
+    -- 1. Validaciones (antes de escribir nada)
+    SELECT @estado = r.estado, @ejemplar_id = r.ejemplar_id, @libro_id = r.libro_id
+    FROM dbo.reserva r
+    WHERE r.id = @reserva_id;
+
+    IF @estado IS NULL
+        THROW 50001, N'La reserva no existe.', 1;
+
+    IF @estado <> N'PENDIENTE'
+        THROW 50002, N'La reserva ya fue atendida, cancelada o venció y no se puede cancelar.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            UPDATE dbo.reserva
+            SET estado = N'CANCELADA',
+                ejemplar_id = NULL
+            WHERE id = @reserva_id;
+
+            -- Si tenía un ejemplar apartado, se libera o pasa a la siguiente reserva
+            IF @ejemplar_id IS NOT NULL
+               AND EXISTS (SELECT 1 FROM dbo.ejemplar e
+                           WHERE e.id = @ejemplar_id AND e.estado_ejemplar_id = @estado_reservado)
+            BEGIN
+                SELECT TOP 1 @siguiente_id = r.id
+                FROM dbo.reserva r
+                WHERE r.libro_id = @libro_id
+                  AND r.estado = N'PENDIENTE'
+                  AND r.tipo = N'R'
+                  AND r.ejemplar_id IS NULL
+                  AND r.id <> @reserva_id
+                ORDER BY r.fecha_reserva, r.id;
+
+                IF @siguiente_id IS NOT NULL
+                BEGIN
+                    UPDATE dbo.reserva SET ejemplar_id = @ejemplar_id WHERE id = @siguiente_id;
+                END
+                ELSE
+                BEGIN
+                    UPDATE dbo.ejemplar SET estado_ejemplar_id = @estado_disponible WHERE id = @ejemplar_id;
+                END
+            END
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @reserva_id AS reserva_id,
+               N'CANCELADA' AS estado;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
 END
 GO
 
@@ -2536,6 +2663,64 @@ BEGIN
                @libro_id AS libro_id,
                @duracion_segundos AS duracion_segundos,
                (SELECT COUNT(*) FROM @lista) AS capitulos;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_registrar_auditoria.sql
+/* ============================================================
+   Procedimiento: dbo.sp_registrar_auditoria
+   Autor: Ángel Fabricio          Fecha: 2026-11-30
+   Descripción: Registra una acción en la bitácora de auditoría. La
+                acción se guarda en mayúsculas.
+   Parámetros: @usuario_id (opcional), @accion (INSERT, UPDATE, DELETE,
+               LOGIN o LOGOUT), @tabla_afectada, @registro_id (opcional),
+               @detalle (opcional)
+   Devuelve: auditoria_id
+   Errores: 50001 El usuario no existe, 50002 La acción no es válida;
+            use INSERT, UPDATE, DELETE, LOGIN o LOGOUT, 50003 La tabla
+            afectada es obligatoria
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_registrar_auditoria
+    @usuario_id INT = NULL,
+    @accion NVARCHAR(50),
+    @tabla_afectada NVARCHAR(100),
+    @registro_id NVARCHAR(100) = NULL,
+    @detalle NVARCHAR(500) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @accion_norm NVARCHAR(50) = UPPER(LTRIM(RTRIM(@accion)));
+    DECLARE @tabla NVARCHAR(100) = NULLIF(LTRIM(RTRIM(@tabla_afectada)), N'');
+    DECLARE @auditoria_id INT;
+
+    -- 1. Validaciones (antes de escribir nada)
+    IF @usuario_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM dbo.usuario u WHERE u.id = @usuario_id)
+        THROW 50001, N'El usuario no existe.', 1;
+
+    IF @accion_norm IS NULL OR @accion_norm NOT IN (N'INSERT', N'UPDATE', N'DELETE', N'LOGIN', N'LOGOUT')
+        THROW 50002, N'La acción no es válida; use INSERT, UPDATE, DELETE, LOGIN o LOGOUT.', 1;
+
+    IF @tabla IS NULL
+        THROW 50003, N'La tabla afectada es obligatoria.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            INSERT INTO dbo.auditoria (usuario_id, accion, tabla_afectada, registro_id, detalle)
+            VALUES (@usuario_id, @accion_norm, @tabla, @registro_id, @detalle);
+            SET @auditoria_id = SCOPE_IDENTITY();
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @auditoria_id AS auditoria_id;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
@@ -3268,6 +3453,98 @@ BEGIN
                @descuento_total AS descuento_total,
                @impuesto_total AS impuesto_total,
                @total AS total;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_renovar_credencial.sql
+/* ============================================================
+   Procedimiento: dbo.sp_renovar_credencial
+   Autor: Ángel Fabricio          Fecha: 2026-11-30
+   Descripción: Renueva, suspende o reactiva la credencial más reciente
+                de un cliente.
+                RENOVAR (credencial ACTIVA o VENCIDA): queda ACTIVA con
+                vencimiento a un año desde hoy.
+                SUSPENDER (credencial ACTIVA): queda SUSPENDIDA.
+                REACTIVAR (credencial SUSPENDIDA): queda ACTIVA con el
+                mismo vencimiento.
+   Parámetros: @cliente_id, @accion (RENOVAR, SUSPENDER o REACTIVAR),
+               @empleado_id (opcional; queda como empleado de la credencial)
+   Devuelve: credencial_id, estado, fecha_vencimiento
+   Errores: 50001 El cliente no tiene credencial, 50002 La acción no es
+            válida; use RENOVAR, SUSPENDER o REACTIVAR, 50003 La acción
+            no se puede aplicar al estado actual de la credencial,
+            50004 El empleado no existe
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_renovar_credencial
+    @cliente_id INT,
+    @accion NVARCHAR(20),
+    @empleado_id INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @hoy DATE = CAST(GETDATE() AS DATE);
+    DECLARE @accion_norm NVARCHAR(20) = UPPER(LTRIM(RTRIM(@accion)));
+    DECLARE @credencial_id INT;
+    DECLARE @estado NVARCHAR(20);
+    DECLARE @fecha_vencimiento DATE;
+    DECLARE @nuevo_estado NVARCHAR(20);
+    DECLARE @nueva_fecha DATE;
+
+    -- 1. Validaciones (antes de escribir nada)
+    SELECT TOP 1 @credencial_id = c.id, @estado = c.estado, @fecha_vencimiento = c.fecha_vencimiento
+    FROM dbo.credencial c
+    WHERE c.cliente_id = @cliente_id
+    ORDER BY c.fecha_registro DESC, c.id DESC;
+
+    IF @credencial_id IS NULL
+        THROW 50001, N'El cliente no tiene credencial.', 1;
+
+    IF @accion_norm IS NULL OR @accion_norm NOT IN (N'RENOVAR', N'SUSPENDER', N'REACTIVAR')
+        THROW 50002, N'La acción no es válida; use RENOVAR, SUSPENDER o REACTIVAR.', 1;
+
+    IF @empleado_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM dbo.empleado e WHERE e.id = @empleado_id)
+        THROW 50004, N'El empleado no existe.', 1;
+
+    IF @accion_norm = N'RENOVAR' AND @estado IN (N'ACTIVA', N'VENCIDA')
+    BEGIN
+        SET @nuevo_estado = N'ACTIVA';
+        SET @nueva_fecha = DATEADD(YEAR, 1, @hoy);
+    END
+    ELSE IF @accion_norm = N'SUSPENDER' AND @estado = N'ACTIVA'
+    BEGIN
+        SET @nuevo_estado = N'SUSPENDIDA';
+        SET @nueva_fecha = @fecha_vencimiento;
+    END
+    ELSE IF @accion_norm = N'REACTIVAR' AND @estado = N'SUSPENDIDA'
+    BEGIN
+        SET @nuevo_estado = N'ACTIVA';
+        SET @nueva_fecha = @fecha_vencimiento;
+    END
+    ELSE
+        THROW 50003, N'La acción no se puede aplicar al estado actual de la credencial.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            UPDATE dbo.credencial
+            SET estado = @nuevo_estado,
+                fecha_vencimiento = @nueva_fecha,
+                empleado_id = ISNULL(@empleado_id, empleado_id)
+            WHERE id = @credencial_id;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @credencial_id AS credencial_id,
+               @nuevo_estado AS estado,
+               @nueva_fecha AS fecha_vencimiento;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
