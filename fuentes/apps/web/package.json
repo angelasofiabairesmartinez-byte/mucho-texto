@@ -13,6 +13,7 @@
     "@hookform/resolvers": "^5.2.2",
     "@muchotexto/shared": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
+    "better-auth": "^1.7.28",
     "html5-qrcode": "^2.3.8",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",

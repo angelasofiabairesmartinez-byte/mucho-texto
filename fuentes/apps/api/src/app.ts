@@ -3,12 +3,18 @@ import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
 import { prisma } from './compartido/db.js';
 import { especificacion } from './compartido/docs.js';
+import { toNodeHandler } from 'better-auth/node';
 import { manejarErrores, noEncontrado } from './compartido/errores.js';
 import { rutasCatalogo } from './modulos/catalogo/catalogo.rutas.js';
 import { rutasPrestamos } from './modulos/prestamos/prestamos.rutas.js';
+import { auth } from './compartido/auth.js';
+import { rutasClientes } from './modulos/clientes/clientes.rutas.js';
+import { rutasDigital } from './modulos/digital/digital.rutas.js';
+import { requiereRol } from './compartido/rol.js';
 
 export const app = express();
 app.use(cors({ origin: process.env.WEB_URL ?? 'http://localhost:5173', credentials: true }));
+app.all('/api/auth/{*any}', toNodeHandler(auth));
 app.use(express.json({ limit: '1mb' }));
 
 // Estado del servicio (lo usa Uptime Kuma)
@@ -21,9 +27,19 @@ app.get('/api/salud', async (_req, res) => {
   }
 });
 
+// Devuelve los datos del usuario autenticado y su rol real.
+app.get('/api/sesion', requiereRol(), (req, res) => {
+  res.json({
+    ok: true,
+    data: req.usuario,
+  });
+});
+
 // Módulos: agregar aquí cada nuevo Router
 app.use('/api', rutasCatalogo);
 app.use('/api', rutasPrestamos);
+app.use('/api', rutasClientes);
+app.use('/api', rutasDigital);
 
 // Swagger en /api/docs (después de registrar los módulos)
 app.get('/api/docs.json', (_req, res) => res.json(especificacion()));

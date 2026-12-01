@@ -15,7 +15,11 @@ export const RegistrarPrestamo = z.object({
 });
 export type RegistrarPrestamo = z.infer<typeof RegistrarPrestamo>;
 
-export type PrestamoRegistrado = { prestamo_id: number; fecha_vencimiento: string };
+export const EsquemaPrestamoRegistrado = z.object({
+  prestamo_id: z.number().int().positive(),
+  fecha_vencimiento: z.string(), // la devuelve sp_registrar_prestamo
+});
+export type PrestamoRegistrado = z.infer<typeof EsquemaPrestamoRegistrado>;
 
 // POST /api/devoluciones  (RF-14.6, RF-14.7, RF-14.8 · dbo.sp_registrar_devolucion)
 // Lista cerrada para que el SP marque bien el ejemplar: si contiene "dañ" queda Dañado.

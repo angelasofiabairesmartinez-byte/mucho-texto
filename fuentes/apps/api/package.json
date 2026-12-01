@@ -8,12 +8,14 @@
     "build": "prisma generate && tsc -p tsconfig.json",
     "tipos": "prisma generate && tsc -p tsconfig.json --noEmit",
     "start": "node --env-file-if-exists=../../../.env dist/servidor.js",
-    "db:pull": "prisma db pull && prisma generate"
+    "db:pull": "prisma db pull && prisma generate",
+    "db:usuarios-prueba": "tsx --env-file-if-exists=../../../.env src/scripts/sembrar-usuarios.ts"
   },
   "dependencies": {
     "@muchotexto/shared": "workspace:*",
     "@prisma/adapter-mssql": "7.10.1",
     "@prisma/client": "7.10.1",
+    "better-auth": "^1.7.28",
     "cors": "^2.8.5",
     "express": "^5.3.0",
     "swagger-ui-express": "^5.0.1",

@@ -1,6 +1,10 @@
+
 import { z } from 'zod';
 
-// GET /api/libros  · Pantalla 01 (RF-01.1 búsqueda, RF-01.2 filtros, RF-01.5 novedades)
+// ============================================================
+// GET /api/libros · Búsqueda y filtros del catálogo
+// ============================================================
+
 export const BuscarLibros = z.object({
   buscar: z.string().trim().max(100).optional(),
   categoria: z.string().trim().max(80).optional(),
@@ -11,29 +15,55 @@ export const BuscarLibros = z.object({
   pagina: z.coerce.number().int().min(1).default(1),
   porPagina: z.coerce.number().int().min(1).max(50).default(20),
 });
+
 export type BuscarLibros = z.infer<typeof BuscarLibros>;
 
-// Una fila de dbo.vw_inventario_libros con lo que usa el catálogo.
-// Los DECIMAL pueden llegar como texto desde SQL Server: usar Number() al mostrarlos.
-export type LibroResumen = {
-  libro_id: number;
-  titulo: string;
-  autores: string | null;
-  categorias: string | null;
-  precio_venta: number | string | null;
-  isbn: string | null;
-  editorial: string | null;
-  idioma: string | null;
-  formato: string | null;
-  permite_digital: number;
-  ejemplares_disponibles: number;
-  tiene_texto: boolean;
-  tiene_audio: boolean;
-};
+// Respuesta de cada libro del catálogo
+export const EsquemaLibroResumen = z.object({
+  libro_id: z.number(),
+  titulo: z.string(),
+  autores: z.string().nullable(),
+  categorias: z.string().nullable(),
+  precio_venta: z.union([z.number(), z.string()]).nullable(),
+  isbn: z.string().nullable(),
+  editorial: z.string().nullable(),
+  idioma: z.string().nullable(),
+  formato: z.string().nullable(),
+  permite_digital: z.number(),
+  ejemplares_disponibles: z.number(),
+  tiene_texto: z.boolean(),
+  tiene_audio: z.boolean(),
+});
 
-// GET /api/catalogos/filtros · opciones de los filtros del catálogo (RF-01.2)
-export type FiltrosCatalogo = {
-  categorias: string[];
-  idiomas: string[];
-  formatos: string[];
-};
+export type LibroResumen = z.infer<typeof EsquemaLibroResumen>;
+
+// ============================================================
+// GET /api/catalogos/filtros
+// ============================================================
+
+export const EsquemaFiltrosCatalogo = z.object({
+  categorias: z.array(z.string()),
+  idiomas: z.array(z.string()),
+  formatos: z.array(z.string()),
+});
+
+export type FiltrosCatalogo = z.infer<typeof EsquemaFiltrosCatalogo>;
+
+// ============================================================
+// GET /api/libros/ranking
+// ============================================================
+
+export const EsquemaLibroRanking = z.object({
+  libro_id: z.number(),
+  titulo: z.string(),
+  cantidad_prestamos: z.number(),
+  cantidad_ventas: z.number(),
+  calificacion_promedio: z.number().nullable(),
+  total_resenas: z.number(),
+  ranking_prestamos: z.number(),
+  ranking_ventas: z.number(),
+  ranking_calificacion: z.number(),
+  ranking_general: z.number(),
+});
+
+export type LibroRanking = z.infer<typeof EsquemaLibroRanking>;
