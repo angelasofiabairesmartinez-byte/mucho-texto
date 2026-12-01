@@ -2216,6 +2216,51 @@ RETURN
 );
 GO
 
+-- >>> Funciones/fn_precio_con_descuento.sql
+/* ============================================================
+   Función: dbo.fn_precio_con_descuento
+   Autor: Ángel Fabricio          Fecha: 2026-11-30
+   Descripción: Calcula el precio de venta de un libro con un descuento
+                (PORCENTAJE o MONTO_FIJO) si está activo y vigente hoy.
+                Nunca devuelve menos de 0.
+   Parámetros: @libro_id (id del libro), @descuento_id (opcional)
+   Devuelve: DECIMAL(10,2), el precio con descuento; el precio normal si no
+             hay descuento o este no aplica; NULL si el libro no existe o
+             no tiene precio de venta
+   ============================================================ */
+CREATE OR ALTER FUNCTION dbo.fn_precio_con_descuento (@libro_id INT, @descuento_id INT = NULL)
+RETURNS DECIMAL(10,2)
+AS
+BEGIN
+    DECLARE @hoy DATE = CAST(GETDATE() AS DATE);
+    DECLARE @precio DECIMAL(10,2);
+    DECLARE @resultado DECIMAL(10,2);
+
+    SELECT @precio = l.precio_venta
+    FROM dbo.libro l
+    WHERE l.id = @libro_id;
+
+    IF @precio IS NULL
+        RETURN NULL;
+
+    SET @resultado = @precio;
+
+    SELECT @resultado = CASE WHEN d.tipo_descuento = N'PORCENTAJE'
+                             THEN @precio - ROUND(@precio * d.valor / 100.0, 2)
+                             ELSE @precio - d.valor END
+    FROM dbo.descuento d
+    WHERE d.id = @descuento_id
+      AND d.estado = 1
+      AND d.fecha_inicio <= @hoy
+      AND (d.fecha_fin IS NULL OR d.fecha_fin >= @hoy);
+
+    IF @resultado < 0
+        SET @resultado = 0;
+
+    RETURN @resultado;
+END
+GO
+
 -- >>> Funciones/fn_prestamos_activos_cliente.sql
 /* ============================================================
    Función: dbo.fn_prestamos_activos_cliente
@@ -2278,6 +2323,88 @@ BEGIN
     WHERE c.id = @cliente_id;
 
     RETURN ISNULL(@resultado, 0);
+END
+GO
+
+-- >>> Procedimientos/sp_cancelar_reserva.sql
+/* ============================================================
+   Procedimiento: dbo.sp_cancelar_reserva
+   Autor: Ángel Fabricio          Fecha: 2026-11-30
+   Descripción: Cancela una reserva PENDIENTE. Si tenía un ejemplar
+                apartado (estado Reservado), el ejemplar pasa a la
+                siguiente reserva en espera del mismo libro; si no hay
+                otra, vuelve a Disponible.
+   Parámetros: @reserva_id
+   Devuelve: reserva_id, estado (CANCELADA)
+   Errores: 50001 La reserva no existe, 50002 La reserva ya fue
+            atendida, cancelada o venció y no se puede cancelar
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_cancelar_reserva
+    @reserva_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @estado_disponible INT = (SELECT id FROM dbo.estadoejemplar WHERE nombre = N'Disponible');
+    DECLARE @estado_reservado INT = (SELECT id FROM dbo.estadoejemplar WHERE nombre = N'Reservado');
+    DECLARE @estado NVARCHAR(30);
+    DECLARE @ejemplar_id INT;
+    DECLARE @libro_id INT;
+    DECLARE @siguiente_id INT;
+
+    -- 1. Validaciones (antes de escribir nada)
+    SELECT @estado = r.estado, @ejemplar_id = r.ejemplar_id, @libro_id = r.libro_id
+    FROM dbo.reserva r
+    WHERE r.id = @reserva_id;
+
+    IF @estado IS NULL
+        THROW 50001, N'La reserva no existe.', 1;
+
+    IF @estado <> N'PENDIENTE'
+        THROW 50002, N'La reserva ya fue atendida, cancelada o venció y no se puede cancelar.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            UPDATE dbo.reserva
+            SET estado = N'CANCELADA',
+                ejemplar_id = NULL
+            WHERE id = @reserva_id;
+
+            -- Si tenía un ejemplar apartado, se libera o pasa a la siguiente reserva
+            IF @ejemplar_id IS NOT NULL
+               AND EXISTS (SELECT 1 FROM dbo.ejemplar e
+                           WHERE e.id = @ejemplar_id AND e.estado_ejemplar_id = @estado_reservado)
+            BEGIN
+                SELECT TOP 1 @siguiente_id = r.id
+                FROM dbo.reserva r
+                WHERE r.libro_id = @libro_id
+                  AND r.estado = N'PENDIENTE'
+                  AND r.tipo = N'R'
+                  AND r.ejemplar_id IS NULL
+                  AND r.id <> @reserva_id
+                ORDER BY r.fecha_reserva, r.id;
+
+                IF @siguiente_id IS NOT NULL
+                BEGIN
+                    UPDATE dbo.reserva SET ejemplar_id = @ejemplar_id WHERE id = @siguiente_id;
+                END
+                ELSE
+                BEGIN
+                    UPDATE dbo.ejemplar SET estado_ejemplar_id = @estado_disponible WHERE id = @ejemplar_id;
+                END
+            END
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @reserva_id AS reserva_id,
+               N'CANCELADA' AS estado;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
 END
 GO
 
@@ -2536,6 +2663,64 @@ BEGIN
                @libro_id AS libro_id,
                @duracion_segundos AS duracion_segundos,
                (SELECT COUNT(*) FROM @lista) AS capitulos;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_registrar_auditoria.sql
+/* ============================================================
+   Procedimiento: dbo.sp_registrar_auditoria
+   Autor: Ángel Fabricio          Fecha: 2026-11-30
+   Descripción: Registra una acción en la bitácora de auditoría. La
+                acción se guarda en mayúsculas.
+   Parámetros: @usuario_id (opcional), @accion (INSERT, UPDATE, DELETE,
+               LOGIN o LOGOUT), @tabla_afectada, @registro_id (opcional),
+               @detalle (opcional)
+   Devuelve: auditoria_id
+   Errores: 50001 El usuario no existe, 50002 La acción no es válida;
+            use INSERT, UPDATE, DELETE, LOGIN o LOGOUT, 50003 La tabla
+            afectada es obligatoria
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_registrar_auditoria
+    @usuario_id INT = NULL,
+    @accion NVARCHAR(50),
+    @tabla_afectada NVARCHAR(100),
+    @registro_id NVARCHAR(100) = NULL,
+    @detalle NVARCHAR(500) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @accion_norm NVARCHAR(50) = UPPER(LTRIM(RTRIM(@accion)));
+    DECLARE @tabla NVARCHAR(100) = NULLIF(LTRIM(RTRIM(@tabla_afectada)), N'');
+    DECLARE @auditoria_id INT;
+
+    -- 1. Validaciones (antes de escribir nada)
+    IF @usuario_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM dbo.usuario u WHERE u.id = @usuario_id)
+        THROW 50001, N'El usuario no existe.', 1;
+
+    IF @accion_norm IS NULL OR @accion_norm NOT IN (N'INSERT', N'UPDATE', N'DELETE', N'LOGIN', N'LOGOUT')
+        THROW 50002, N'La acción no es válida; use INSERT, UPDATE, DELETE, LOGIN o LOGOUT.', 1;
+
+    IF @tabla IS NULL
+        THROW 50003, N'La tabla afectada es obligatoria.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            INSERT INTO dbo.auditoria (usuario_id, accion, tabla_afectada, registro_id, detalle)
+            VALUES (@usuario_id, @accion_norm, @tabla, @registro_id, @detalle);
+            SET @auditoria_id = SCOPE_IDENTITY();
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @auditoria_id AS auditoria_id;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
@@ -2932,6 +3117,250 @@ BEGIN
 END
 GO
 
+-- >>> Procedimientos/sp_registrar_movimiento_inventario.sql
+/* ============================================================
+   Procedimiento: dbo.sp_registrar_movimiento_inventario
+   Autor: Ángel Fabricio          Fecha: 2026-11-30
+   Descripción: Registra un movimiento de inventario de un libro en una
+                sucursal y actualiza su existencia en una transacción.
+                ENTRADA suma, SALIDA resta, AJUSTE deja la existencia en
+                la cantidad indicada (conteo físico) y TRASLADO resta en
+                el origen y suma en el destino (dos movimientos TRASLADO).
+                Si la fila de inventario no existe, se crea.
+   Parámetros: @sucursal_id, @libro_id, @empleado_id, @tipo_movimiento
+               (ENTRADA, SALIDA, AJUSTE o TRASLADO), @cantidad,
+               @ejemplar_id (opcional), @observacion (opcional),
+               @sucursal_destino_id (obligatoria si es TRASLADO)
+   Devuelve: movimiento_id (en un traslado, el de la salida del origen),
+             cantidad_disponible (existencia resultante en el origen)
+   Errores: 50001 La sucursal no existe, 50002 El empleado no existe,
+            50003 El libro no existe, 50004 El tipo de movimiento no es
+            válido, 50005 La cantidad debe ser mayor a cero, 50006 No hay
+            existencias suficientes para la salida, 50007 La sucursal de
+            destino no existe, 50008 Un traslado necesita una sucursal de
+            destino distinta a la de origen, 50009 El ejemplar no existe
+            o no pertenece al libro
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_registrar_movimiento_inventario
+    @sucursal_id INT,
+    @libro_id INT,
+    @empleado_id INT,
+    @tipo_movimiento NVARCHAR(30),
+    @cantidad INT,
+    @ejemplar_id INT = NULL,
+    @observacion NVARCHAR(250) = NULL,
+    @sucursal_destino_id INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @tipo NVARCHAR(30) = UPPER(LTRIM(RTRIM(@tipo_movimiento)));
+    DECLARE @extra NVARCHAR(260) = CASE WHEN @observacion IS NULL THEN N'' ELSE CONCAT(N'. ', @observacion) END;
+    DECLARE @disponible INT;
+    DECLARE @movimiento_id INT;
+    DECLARE @nota NVARCHAR(250);
+
+    -- 1. Validaciones (antes de escribir nada)
+    IF NOT EXISTS (SELECT 1 FROM dbo.sucursal s WHERE s.id = @sucursal_id)
+        THROW 50001, N'La sucursal no existe.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.empleado e WHERE e.id = @empleado_id)
+        THROW 50002, N'El empleado no existe.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.libro l WHERE l.id = @libro_id)
+        THROW 50003, N'El libro no existe.', 1;
+
+    IF @tipo IS NULL OR @tipo NOT IN (N'ENTRADA', N'SALIDA', N'AJUSTE', N'TRASLADO')
+        THROW 50004, N'El tipo de movimiento no es válido; use ENTRADA, SALIDA, AJUSTE o TRASLADO.', 1;
+
+    IF @cantidad IS NULL OR @cantidad <= 0
+        THROW 50005, N'La cantidad debe ser mayor a cero.', 1;
+
+    IF @ejemplar_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM dbo.ejemplar e WHERE e.id = @ejemplar_id AND e.libro_id = @libro_id)
+        THROW 50009, N'El ejemplar no existe o no pertenece al libro.', 1;
+
+    IF @tipo = N'TRASLADO'
+    BEGIN
+        IF @sucursal_destino_id IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM dbo.sucursal s WHERE s.id = @sucursal_destino_id)
+            THROW 50007, N'La sucursal de destino no existe.', 1;
+
+        IF @sucursal_destino_id IS NULL OR @sucursal_destino_id = @sucursal_id
+            THROW 50008, N'Un traslado necesita una sucursal de destino distinta a la de origen.', 1;
+    END
+
+    SELECT @disponible = ISNULL((SELECT i.cantidad_disponible
+                                 FROM dbo.inventariosucursal i
+                                 WHERE i.sucursal_id = @sucursal_id AND i.libro_id = @libro_id), 0);
+
+    IF @tipo IN (N'SALIDA', N'TRASLADO') AND @disponible < @cantidad
+        THROW 50006, N'No hay existencias suficientes para la salida.', 1;
+
+    SET @nota = LEFT(CASE @tipo
+                         WHEN N'ENTRADA' THEN CONCAT(N'Libro ', @libro_id, N': entrada', @extra)
+                         WHEN N'SALIDA'  THEN CONCAT(N'Libro ', @libro_id, N': salida', @extra)
+                         WHEN N'AJUSTE'  THEN CONCAT(N'Libro ', @libro_id, N': ajuste de existencia de ', @disponible, N' a ', @cantidad, @extra)
+                         ELSE CONCAT(N'Libro ', @libro_id, N': traslado hacia sucursal ', @sucursal_destino_id, @extra)
+                     END, 250);
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            IF NOT EXISTS (SELECT 1 FROM dbo.inventariosucursal i
+                           WHERE i.sucursal_id = @sucursal_id AND i.libro_id = @libro_id)
+            BEGIN
+                INSERT INTO dbo.inventariosucursal (sucursal_id, libro_id, cantidad_disponible)
+                VALUES (@sucursal_id, @libro_id, 0);
+            END
+
+            IF @tipo = N'ENTRADA'
+            BEGIN
+                UPDATE dbo.inventariosucursal
+                SET cantidad_disponible = cantidad_disponible + @cantidad
+                WHERE sucursal_id = @sucursal_id AND libro_id = @libro_id;
+            END
+            ELSE IF @tipo = N'AJUSTE'
+            BEGIN
+                UPDATE dbo.inventariosucursal
+                SET cantidad_disponible = @cantidad
+                WHERE sucursal_id = @sucursal_id AND libro_id = @libro_id;
+            END
+            ELSE
+            BEGIN
+                -- SALIDA o TRASLADO: resta solo si todavía alcanzan las existencias
+                UPDATE dbo.inventariosucursal
+                SET cantidad_disponible = cantidad_disponible - @cantidad
+                WHERE sucursal_id = @sucursal_id AND libro_id = @libro_id
+                  AND cantidad_disponible >= @cantidad;
+
+                IF @@ROWCOUNT = 0
+                    THROW 50006, N'No hay existencias suficientes para la salida.', 1;
+            END
+
+            INSERT INTO dbo.movimientoinventario (sucursal_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+            VALUES (@sucursal_id, @ejemplar_id, @empleado_id, @tipo, @cantidad, @nota);
+            SET @movimiento_id = SCOPE_IDENTITY();
+
+            -- Traslado: entrada en la sucursal de destino
+            IF @tipo = N'TRASLADO'
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM dbo.inventariosucursal i
+                               WHERE i.sucursal_id = @sucursal_destino_id AND i.libro_id = @libro_id)
+                BEGIN
+                    INSERT INTO dbo.inventariosucursal (sucursal_id, libro_id, cantidad_disponible)
+                    VALUES (@sucursal_destino_id, @libro_id, 0);
+                END
+
+                UPDATE dbo.inventariosucursal
+                SET cantidad_disponible = cantidad_disponible + @cantidad
+                WHERE sucursal_id = @sucursal_destino_id AND libro_id = @libro_id;
+
+                INSERT INTO dbo.movimientoinventario (sucursal_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+                VALUES (@sucursal_destino_id, @ejemplar_id, @empleado_id, @tipo, @cantidad,
+                        LEFT(CONCAT(N'Libro ', @libro_id, N': traslado desde sucursal ', @sucursal_id, @extra), 250));
+            END
+
+            SELECT @disponible = i.cantidad_disponible
+            FROM dbo.inventariosucursal i
+            WHERE i.sucursal_id = @sucursal_id AND i.libro_id = @libro_id;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @movimiento_id AS movimiento_id,
+               @disponible AS cantidad_disponible;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_registrar_pago_multa.sql
+/* ============================================================
+   Procedimiento: dbo.sp_registrar_pago_multa
+   Autor: Ángel Fabricio          Fecha: 2026-11-30
+   Descripción: Registra un pago parcial o total de una multa. El saldo
+                es el monto de la multa menos lo ya pagado; cuando queda
+                en 0, la multa pasa a PAGADA.
+   Parámetros: @multa_id, @monto, @forma_pago_id
+   Devuelve: pago_multa_id, saldo_pendiente, estado_multa (PAGADA si el
+             saldo queda en 0; si no, PENDIENTE)
+   Errores: 50001 La multa no existe, 50002 La multa ya está pagada,
+            50003 La forma de pago no existe, 50004 El monto debe ser
+            mayor a cero y no puede superar el saldo pendiente
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_registrar_pago_multa
+    @multa_id INT,
+    @monto DECIMAL(10,2),
+    @forma_pago_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @ahora DATETIME2(0) = CAST(GETDATE() AS DATETIME2(0));
+    DECLARE @monto_multa DECIMAL(10,2);
+    DECLARE @estado NVARCHAR(20);
+    DECLARE @pagado DECIMAL(10,2);
+    DECLARE @saldo DECIMAL(10,2);
+    DECLARE @pago_multa_id INT;
+    DECLARE @estado_multa NVARCHAR(20);
+
+    -- 1. Validaciones (antes de escribir nada)
+    SELECT @monto_multa = m.monto, @estado = m.estado
+    FROM dbo.multa m
+    WHERE m.id = @multa_id;
+
+    IF @estado IS NULL
+        THROW 50001, N'La multa no existe.', 1;
+
+    IF @estado = N'PAGADA'
+        THROW 50002, N'La multa ya está pagada.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.formapago f WHERE f.id = @forma_pago_id)
+        THROW 50003, N'La forma de pago no existe.', 1;
+
+    SELECT @pagado = ISNULL(SUM(pm.monto), 0)
+    FROM dbo.pagomulta pm
+    WHERE pm.multa_id = @multa_id;
+
+    SET @saldo = @monto_multa - @pagado;
+
+    IF @monto IS NULL OR @monto <= 0 OR @monto > @saldo
+        THROW 50004, N'El monto debe ser mayor a cero y no puede superar el saldo pendiente.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            INSERT INTO dbo.pagomulta (fecha_pago, monto, multa_id, forma_pago_id)
+            VALUES (@ahora, @monto, @multa_id, @forma_pago_id);
+            SET @pago_multa_id = SCOPE_IDENTITY();
+
+            SET @saldo = @saldo - @monto;
+            SET @estado_multa = @estado;
+
+            IF @saldo = 0
+            BEGIN
+                UPDATE dbo.multa SET estado = N'PAGADA' WHERE id = @multa_id;
+                SET @estado_multa = N'PAGADA';
+            END
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @pago_multa_id AS pago_multa_id,
+               @saldo AS saldo_pendiente,
+               @estado_multa AS estado_multa;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
 -- >>> Procedimientos/sp_registrar_prestamo.sql
 /* ============================================================
    Procedimiento: dbo.sp_registrar_prestamo
@@ -3268,6 +3697,196 @@ BEGIN
                @descuento_total AS descuento_total,
                @impuesto_total AS impuesto_total,
                @total AS total;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_renovar_credencial.sql
+/* ============================================================
+   Procedimiento: dbo.sp_renovar_credencial
+   Autor: Ángel Fabricio          Fecha: 2026-11-30
+   Descripción: Renueva, suspende o reactiva la credencial más reciente
+                de un cliente.
+                RENOVAR (credencial ACTIVA o VENCIDA): queda ACTIVA con
+                vencimiento a un año desde hoy.
+                SUSPENDER (credencial ACTIVA): queda SUSPENDIDA.
+                REACTIVAR (credencial SUSPENDIDA): queda ACTIVA con el
+                mismo vencimiento.
+   Parámetros: @cliente_id, @accion (RENOVAR, SUSPENDER o REACTIVAR),
+               @empleado_id (opcional; queda como empleado de la credencial)
+   Devuelve: credencial_id, estado, fecha_vencimiento
+   Errores: 50001 El cliente no tiene credencial, 50002 La acción no es
+            válida; use RENOVAR, SUSPENDER o REACTIVAR, 50003 La acción
+            no se puede aplicar al estado actual de la credencial,
+            50004 El empleado no existe
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_renovar_credencial
+    @cliente_id INT,
+    @accion NVARCHAR(20),
+    @empleado_id INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @hoy DATE = CAST(GETDATE() AS DATE);
+    DECLARE @accion_norm NVARCHAR(20) = UPPER(LTRIM(RTRIM(@accion)));
+    DECLARE @credencial_id INT;
+    DECLARE @estado NVARCHAR(20);
+    DECLARE @fecha_vencimiento DATE;
+    DECLARE @nuevo_estado NVARCHAR(20);
+    DECLARE @nueva_fecha DATE;
+
+    -- 1. Validaciones (antes de escribir nada)
+    SELECT TOP 1 @credencial_id = c.id, @estado = c.estado, @fecha_vencimiento = c.fecha_vencimiento
+    FROM dbo.credencial c
+    WHERE c.cliente_id = @cliente_id
+    ORDER BY c.fecha_registro DESC, c.id DESC;
+
+    IF @credencial_id IS NULL
+        THROW 50001, N'El cliente no tiene credencial.', 1;
+
+    IF @accion_norm IS NULL OR @accion_norm NOT IN (N'RENOVAR', N'SUSPENDER', N'REACTIVAR')
+        THROW 50002, N'La acción no es válida; use RENOVAR, SUSPENDER o REACTIVAR.', 1;
+
+    IF @empleado_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM dbo.empleado e WHERE e.id = @empleado_id)
+        THROW 50004, N'El empleado no existe.', 1;
+
+    IF @accion_norm = N'RENOVAR' AND @estado IN (N'ACTIVA', N'VENCIDA')
+    BEGIN
+        SET @nuevo_estado = N'ACTIVA';
+        SET @nueva_fecha = DATEADD(YEAR, 1, @hoy);
+    END
+    ELSE IF @accion_norm = N'SUSPENDER' AND @estado = N'ACTIVA'
+    BEGIN
+        SET @nuevo_estado = N'SUSPENDIDA';
+        SET @nueva_fecha = @fecha_vencimiento;
+    END
+    ELSE IF @accion_norm = N'REACTIVAR' AND @estado = N'SUSPENDIDA'
+    BEGIN
+        SET @nuevo_estado = N'ACTIVA';
+        SET @nueva_fecha = @fecha_vencimiento;
+    END
+    ELSE
+        THROW 50003, N'La acción no se puede aplicar al estado actual de la credencial.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            UPDATE dbo.credencial
+            SET estado = @nuevo_estado,
+                fecha_vencimiento = @nueva_fecha,
+                empleado_id = ISNULL(@empleado_id, empleado_id)
+            WHERE id = @credencial_id;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @credencial_id AS credencial_id,
+               @nuevo_estado AS estado,
+               @nueva_fecha AS fecha_vencimiento;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_renovar_prestamo.sql
+/* ============================================================
+   Procedimiento: dbo.sp_renovar_prestamo
+   Autor: Ángel Fabricio          Fecha: 2026-11-30
+   Descripción: Renueva un préstamo abierto: suma 15 días a su fecha de
+                vencimiento actual, lo pasa a Renovado, cuenta la
+                renovación y deja el cambio en el historial.
+   Parámetros: @prestamo_id
+   Devuelve: prestamo_id, fecha_vencimiento (la nueva),
+             estado_prestamo_id (4 Renovado), numero_renovaciones
+   Errores: 50001 El préstamo no existe, 50002 El préstamo ya fue
+            devuelto y no se puede renovar, 50003 El préstamo alcanzó su
+            límite de renovaciones, 50004 El préstamo está vencido y no
+            se puede renovar, 50005 El cliente tiene multas pendientes
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_renovar_prestamo
+    @prestamo_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @hoy DATE = CAST(GETDATE() AS DATE);
+    DECLARE @dias_renovacion INT = 15;
+    DECLARE @estado_renovado INT = 4;  -- Renovado
+    DECLARE @estado_actual INT;
+    DECLARE @cliente_id INT;
+    DECLARE @fecha_vencimiento DATE;
+    DECLARE @renovaciones INT;
+    DECLARE @limite INT;
+    DECLARE @nueva_fecha DATE;
+    DECLARE @nombre_anterior NVARCHAR(30);
+    DECLARE @nombre_nuevo NVARCHAR(30) = (SELECT nombre FROM dbo.estadoprestamo WHERE id = @estado_renovado);
+
+    -- 1. Validaciones (antes de escribir nada)
+    SELECT @estado_actual = p.estado_prestamo_id,
+           @cliente_id = p.cliente_id,
+           @fecha_vencimiento = p.fecha_vencimiento,
+           @renovaciones = p.numero_renovaciones
+    FROM dbo.prestamo p
+    WHERE p.id = @prestamo_id;
+
+    IF @estado_actual IS NULL
+        THROW 50001, N'El préstamo no existe.', 1;
+
+    -- Préstamo abierto: 1 Activo, 3 Vencido, 4 Renovado, 8 En mora,
+    -- 11 Pendiente de devolución, 12 Parcialmente devuelto y 14 Extendido
+    IF @estado_actual NOT IN (1, 3, 4, 8, 11, 12, 14)
+        THROW 50002, N'El préstamo ya fue devuelto y no se puede renovar.', 1;
+
+    SELECT @limite = tc.limite_renovaciones
+    FROM dbo.cliente c
+    INNER JOIN dbo.tipocliente tc ON tc.id = c.tipo_cliente_id
+    WHERE c.id = @cliente_id;
+
+    IF @renovaciones >= @limite
+        THROW 50003, N'El préstamo alcanzó su límite de renovaciones.', 1;
+
+    IF @estado_actual = 3 OR @fecha_vencimiento < @hoy
+        THROW 50004, N'El préstamo está vencido y no se puede renovar.', 1;
+
+    IF EXISTS (SELECT 1
+               FROM dbo.multa m
+               INNER JOIN dbo.detalleprestamo d ON d.id = m.detalle_prestamo_id
+               INNER JOIN dbo.prestamo p ON p.id = d.prestamo_id
+               WHERE p.cliente_id = @cliente_id
+                 AND m.estado = N'PENDIENTE')
+        THROW 50005, N'El cliente tiene multas pendientes.', 1;
+
+    SET @nueva_fecha = DATEADD(DAY, @dias_renovacion, @fecha_vencimiento);
+    SELECT @nombre_anterior = nombre FROM dbo.estadoprestamo WHERE id = @estado_actual;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            UPDATE dbo.prestamo
+            SET fecha_vencimiento = @nueva_fecha,
+                estado_prestamo_id = @estado_renovado,
+                numero_renovaciones = numero_renovaciones + 1
+            WHERE id = @prestamo_id;
+
+            INSERT INTO dbo.historialprestamo (prestamo_id, empleado_id, estado_anterior, estado_nuevo, observacion)
+            VALUES (@prestamo_id, NULL, @nombre_anterior, @nombre_nuevo, N'Préstamo renovado');
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @prestamo_id AS prestamo_id,
+               @nueva_fecha AS fecha_vencimiento,
+               @estado_renovado AS estado_prestamo_id,
+               @renovaciones + 1 AS numero_renovaciones;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
