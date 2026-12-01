@@ -1,0 +1,86 @@
+
+import { useState, type FormEvent } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { authClient } from '../../auth/auth-client';
+import { Campo } from '../../ui/Campo';
+import { Boton } from '../../ui/Boton';
+import { Mensaje } from '../../ui/Mensaje';
+
+export function PantallaInicioSesion() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const [correo, setCorreo] = useState('');
+  const [contrasena, setContrasena] = useState('');
+  const [error, setError] = useState('');
+  const [cargando, setCargando] = useState(false);
+
+  const destino =
+    (location.state as { from?: { pathname?: string } } | null)
+      ?.from?.pathname ?? '/';
+
+  async function iniciarSesion(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    setError('');
+    setCargando(true);
+
+    try {
+      const resultado = await authClient.signIn.email({
+        email: correo,
+        password: contrasena,
+      });
+
+      if (resultado.error) {
+        setError(resultado.error.message ?? 'No se pudo iniciar sesión.');
+        return;
+      }
+
+      navigate(destino, { replace: true });
+    } catch {
+      setError('No se pudo conectar con el servidor.');
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-stone-50 p-4">
+      <section className="w-full max-w-md space-y-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <header className="space-y-2 text-center">
+          <h1 className="text-2xl font-semibold">Mucho Texto</h1>
+          <p className="text-sm text-stone-600">
+            Inicia sesión con tu cuenta.
+          </p>
+        </header>
+
+        {error && <Mensaje tipo="error">{error}</Mensaje>}
+
+        <form onSubmit={iniciarSesion} className="space-y-4">
+          <Campo
+            etiqueta="Correo electrónico"
+            name="correo"
+            type="email"
+            autoComplete="username"
+            required
+            value={correo}
+            onChange={(e) => setCorreo(e.target.value)}
+          />
+
+          <Campo
+            etiqueta="Contraseña"
+            name="contrasena"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={contrasena}
+            onChange={(e) => setContrasena(e.target.value)}
+          />
+
+          <Boton type="submit" disabled={cargando} className="w-full">
+            {cargando ? 'Iniciando sesión...' : 'Iniciar sesión'}
+          </Boton>
+        </form>
+      </section>
+    </main>
+  );
+}

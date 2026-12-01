@@ -1,26 +1,58 @@
-import { NavLink, Outlet } from 'react-router';
+
+import { NavLink, Outlet, useNavigate } from 'react-router';
 import { menu } from './menu';
 import { useSesion } from '../auth/sesion';
-
-// Menú lateral en escritorio y barra inferior en móvil.
-// Solo muestra las pantallas permitidas para el rol de la sesión.
+import { Boton } from '../ui/Boton';
 export function Layout() {
   const sesion = useSesion();
+  const navigate = useNavigate();
+
   const visibles = menu.filter(
-    (m) => !m.ruta.includes(':') && (sesion.rol === 'Administrador' || m.roles.length === 0 || m.roles.includes(sesion.rol)),
+    (m) =>
+      m.ruta !== '/entrar' &&
+      !m.ruta.includes(':') &&
+      (
+        sesion.rol === 'Administrador' ||
+        m.roles.length === 0 ||
+        m.roles.includes(sesion.rol)
+      ),
   );
+
+  async function cerrarSesion() {
+    await sesion.cerrarSesion();
+    navigate('/entrar', { replace: true });
+  }
 
   return (
     <div className="min-h-screen md:flex">
       <aside className="hidden w-64 shrink-0 border-r border-stone-200 bg-white p-4 md:block">
-        <p className="mb-4 text-lg font-semibold">Mucho Texto</p>
+        <p className="mb-2 text-lg font-semibold">Mucho Texto</p>
+
+        <div className="mb-4 space-y-2 border-b border-stone-200 pb-4">
+          <p className="text-sm font-medium">{sesion.nombre}</p>
+          <p className="text-xs text-stone-500">{sesion.rol}</p>
+          <Boton
+            type="button"
+            onClick={cerrarSesion}
+            className="w-full"
+          >
+            Cerrar sesión
+          </Boton>
+        </div>
+
         <nav className="space-y-1 text-sm">
           {visibles.map((m) => (
             <NavLink
               key={m.ruta}
               to={m.ruta}
               end
-              className={({ isActive }) => `block rounded px-2 py-1.5 ${isActive ? 'bg-stone-900 text-white' : 'hover:bg-stone-100'}`}
+              className={({ isActive }) =>
+                `block rounded px-2 py-1.5 ${
+                  isActive
+                    ? 'bg-stone-900 text-white'
+                    : 'hover:bg-stone-100'
+                }`
+              }
             >
               <span className="mr-2 text-stone-400">{m.numero}</span>
               {m.etiqueta}
@@ -35,13 +67,17 @@ export function Layout() {
 
       <nav className="fixed inset-x-0 bottom-0 flex overflow-x-auto border-t border-stone-200 bg-white md:hidden">
         {visibles.slice(0, 5).map((m) => (
-          <NavLink key={m.ruta} to={m.ruta} end className="flex-1 px-2 py-3 text-center text-xs">
+          <NavLink
+            key={m.ruta}
+            to={m.ruta}
+            end
+            className="flex-1 px-2 py-3 text-center text-xs"
+          >
             {m.etiqueta}
           </NavLink>
         ))}
       </nav>
 
-      {/* Botón de ayuda siempre visible: abre el manual de usuario (requisito de la entrega) */}
       <a
         href="/manual/index.html"
         target="_blank"
