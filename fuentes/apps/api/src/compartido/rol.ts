@@ -17,7 +17,6 @@ declare global {
 
 export function requiereRol(..._roles: string[]): RequestHandler {
   return async (req, _res, next) => {
-    // TODO Bloque 2: leer la sesión de Better Auth y validar el rol.
     try {
       const sesion = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
       if (!sesion) return next(new ErrorApp(401, 'SIN_SESION', 'Inicia sesión para continuar'));
