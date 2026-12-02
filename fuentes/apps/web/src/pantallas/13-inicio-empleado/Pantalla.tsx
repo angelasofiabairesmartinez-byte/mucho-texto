@@ -64,7 +64,7 @@ export function InicioEmpleado() {
           <span>{empleado.sucursal}</span>
           {empleado.ultimo_acceso && (
             <span className="text-stone-400">
-              · Último acceso: {fecha(empleado.ultimo_acceso)}{' '}
+              Último acceso: {fecha(empleado.ultimo_acceso)}{' '}
               {new Date(empleado.ultimo_acceso).toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' })}
             </span>
           )}
@@ -92,7 +92,7 @@ export function InicioEmpleado() {
         )}
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start">
         {/* RF-13.4 Por atender */}
         <Tarjeta titulo="Por atender">
           {misCasos.length === 0 ? (
@@ -103,7 +103,7 @@ export function InicioEmpleado() {
                 <li key={c.id}>
                   <Link to={c.ruta} className="flex items-start justify-between gap-3 px-3 py-2 hover:bg-stone-50">
                     <div className="min-w-0">
-                      <p className="truncate font-medium">{c.titulo}</p>
+                      <p className="font-medium">{c.titulo}</p>
                       <p className="text-xs text-stone-500">{c.detalle}</p>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
