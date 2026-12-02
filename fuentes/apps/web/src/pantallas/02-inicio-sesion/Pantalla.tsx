@@ -14,6 +14,7 @@ export function PantallaInicioSesion() {
   const [contrasena, setContrasena] = useState('');
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
+  const [cargandoGoogle, setCargandoGoogle] = useState(false);
 
   const destino =
     (location.state as { from?: { pathname?: string } } | null)
@@ -42,6 +43,27 @@ export function PantallaInicioSesion() {
       setCargando(false);
     }
   }
+
+
+  async function iniciarSesionGoogle() {
+  setError('');
+  setCargandoGoogle(true);
+
+  try {
+    const resultado = await authClient.signIn.social({
+      provider: 'google',
+      callbackURL: `${window.location.origin}${destino}`,
+    });
+
+    if (resultado.error) {
+      setError(resultado.error.message ?? 'No se pudo iniciar sesión con Google.');
+    }
+  } catch {
+    setError('No se pudo conectar con Google.');
+  } finally {
+    setCargandoGoogle(false);
+  }
+}
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-stone-50 p-4">
@@ -76,10 +98,31 @@ export function PantallaInicioSesion() {
             onChange={(e) => setContrasena(e.target.value)}
           />
 
-          <Boton type="submit" disabled={cargando} className="w-full">
+         <Boton type="submit" disabled={cargando || cargandoGoogle} className="w-full">
             {cargando ? 'Iniciando sesión...' : 'Iniciar sesión'}
           </Boton>
         </form>
+        <div className="space-y-3">
+  <div className="relative">
+    <div className="absolute inset-0 flex items-center">
+      <div className="w-full border-t border-stone-200" />
+    </div>
+    <div className="relative flex justify-center">
+      <span className="bg-white px-2 text-sm text-stone-500">
+        O continúa con
+      </span>
+    </div>
+  </div>
+
+  <Boton
+    type="button"
+    onClick={iniciarSesionGoogle}
+    disabled={cargando || cargandoGoogle}
+    className="w-full bg-white text-stone-900 border border-stone-300 hover:bg-stone-100"
+  >
+    {cargandoGoogle ? 'Conectando con Google...' : 'Continuar con Google'}
+  </Boton>
+</div>
       </section>
     </main>
   );

@@ -5,13 +5,27 @@ import { menu } from './layout/menu';
 import { RutaProtegida } from './auth/RutaProtegida';
 import { useSesion } from './auth/sesion';
 import { PantallaPendiente } from './ui/PantallaPendiente';
+import { Mensaje } from './ui/Mensaje';
 import { PantallaInicioSesion } from './pantallas/02-inicio-sesion/Pantalla';
+import { PantallaRegistroGoogle } from './pantallas/07-completar-registro/Pantalla';
 
 function RutaLogin() {
   const sesion = useSesion();
 
   if (sesion.cargando) {
     return <PantallaPendiente numero="02" titulo="Comprobando sesión" />;
+  }
+
+  if (sesion.error) {
+    return (
+      <Mensaje tipo="error">
+        No se pudo verificar tu cuenta. Intenta nuevamente.
+      </Mensaje>
+    );
+  }
+
+  if (sesion.registroPendiente) {
+    return <Navigate to="/completar-registro" replace />;
   }
 
   if (sesion.autenticado) {
@@ -21,10 +35,33 @@ function RutaLogin() {
   return <PantallaInicioSesion />;
 }
 
+function RutaRegistro() {
+  const sesion = useSesion();
+
+  if (sesion.cargando) {
+    return <PantallaPendiente numero="07" titulo="Comprobando registro" />;
+  }
+
+  if (sesion.error) {
+    return (
+      <Mensaje tipo="error">
+        No se pudo verificar el estado de tu cuenta. Intenta nuevamente.
+      </Mensaje>
+    );
+  }
+
+  if (!sesion.registroPendiente) {
+    return <Navigate to={sesion.autenticado ? '/' : '/entrar'} replace />;
+  }
+
+  return <PantallaRegistroGoogle />;
+}
+
 export function App() {
   return (
     <Routes>
       <Route path="/entrar" element={<RutaLogin />} />
+      <Route path="/completar-registro" element={<RutaRegistro />} />
 
       <Route element={<Layout />}>
         {menu

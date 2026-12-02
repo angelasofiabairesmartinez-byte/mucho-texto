@@ -61,7 +61,12 @@ export type SolicitudRegistrada = { prestamos_activos: number; limite_prestamos:
 // POST /api/reservas · RF-03.5 (dbo.sp_crear_reserva)
 export const CrearReserva = z.object({ libroId: z.number().int().positive() });
 export type CrearReserva = z.infer<typeof CrearReserva>;
-export type ReservaCreada = { reserva_id: number; estado: string };
+export const EsquemaReservaCreada = z.object({
+  reserva_id: z.number().int().positive(),
+  estado: z.string(),
+});
+
+export type ReservaCreada = z.infer<typeof EsquemaReservaCreada>;
 
 // PUT / DELETE /api/clientes/yo/deseos/:libroId · RF-03.8
 export type EstadoDeseo = { en_lista_deseos: boolean };
@@ -324,7 +329,7 @@ export const RegistrarAudiolibro = z.object({
     z.object({
       numero: z.number().int().positive(),
       titulo: z.string().min(1).max(150),
-      posicion_inicio: z.number().int().min(0),
+      posicion_inicio: z.number().int().min(0).max(2_147_483_647),
     })
   ).nullable().optional(),
 });
@@ -361,3 +366,16 @@ export const ParametroRecursoDigital = z.object({
 export const ParametroLibro = z.object({
   libroId: z.coerce.number().int().positive(),
 });
+// ============================================================
+// POST /api/registro/cliente
+// Completar el registro de un usuario autenticado con Google.
+// ============================================================
+
+export const CompletarRegistroCliente = z.object({
+  apellido: z.string().trim().min(1, 'El apellido es obligatorio').max(60),
+  telefono: z.string().trim().min(1, 'El teléfono es obligatorio').max(25),
+});
+
+export type CompletarRegistroCliente = z.infer<
+  typeof CompletarRegistroCliente
+>;

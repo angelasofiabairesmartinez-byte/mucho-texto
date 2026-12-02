@@ -78,7 +78,7 @@ documentar({
   params: ParametroLibro,
   cuerpo: RegistrarAudiolibro,
   respuesta: EsquemaAudiolibroRegistrado,
-  mock: true,
+
 });
 
 rutasDigital.post(
@@ -120,3 +120,4 @@ rutasDigital.patch(
     res.json({ ok: true, data: resultado });
   }
 );
+
