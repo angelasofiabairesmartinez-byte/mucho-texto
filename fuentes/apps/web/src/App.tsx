@@ -7,7 +7,7 @@ import { useSesion } from './auth/sesion';
 import { PantallaPendiente } from './ui/PantallaPendiente';
 import { Mensaje } from './ui/Mensaje';
 import { PantallaInicioSesion } from './pantallas/02-inicio-sesion/Pantalla';
-import { PantallaRegistroGoogle } from './pantallas/07-completar-registro/Pantalla';
+import { PantallaRegistroGoogle } from './pantallas/02-completar-registro/Pantalla';
 
 function RutaLogin() {
   const sesion = useSesion();
