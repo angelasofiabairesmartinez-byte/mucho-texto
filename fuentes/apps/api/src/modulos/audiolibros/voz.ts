@@ -6,18 +6,18 @@ import { Mp3Encoder } from '@breezystack/lamejs';
 import { ErrorApp } from '../../compartido/errores.js';
 
 const URL_VOZ = process.env.VOZ_URL ?? 'http://localhost:8880';
-export const NOMBRE_VOZ = process.env.VOZ_NOMBRE ?? 'ef_dora';
+export const VOZ_DEL_ENV = process.env.VOZ_NOMBRE ?? 'ef_dora';
 
 export type AudioCapitulo = { pcm: Int16Array; muestrasPorSegundo: number };
 
 // Convierte un texto en audio (PCM de 16 bits, mono).
-export async function narrar(texto: string): Promise<AudioCapitulo> {
+export async function narrar(texto: string, voz = VOZ_DEL_ENV, velocidad = 1): Promise<AudioCapitulo> {
   let respuesta: Response;
   try {
     respuesta = await fetch(`${URL_VOZ}/v1/audio/speech`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'kokoro', input: texto, voice: NOMBRE_VOZ, response_format: 'wav', speed: 1, stream: false }),
+      body: JSON.stringify({ model: 'kokoro', input: texto, voice: voz, response_format: 'wav', speed: velocidad, stream: false }),
       signal: AbortSignal.timeout(15 * 60 * 1000),
     });
   } catch {

@@ -7,6 +7,15 @@ import { z } from 'zod';
 // dbo.sp_registrar_audiolibro.
 // ============================================================
 
+// Voces en español de Kokoro (RF-20.3).
+export const VOCES = [
+  { id: 'ef_dora', nombre: 'Dora (mujer)' },
+  { id: 'em_alex', nombre: 'Alex (hombre)' },
+  { id: 'em_santa', nombre: 'Santa (hombre)' },
+] as const;
+export const VOZ_PREDETERMINADA = 'ef_dora';
+export const nombreVoz = (id: string | null) => VOCES.find((v) => id?.includes(v.id))?.nombre.split(' ')[0] ?? id ?? 'Voz IA';
+
 export const MAX_CARACTERES_CAPITULO = 20_000;
 export const MAX_CARACTERES_LIBRO = 300_000;
 
@@ -26,6 +35,10 @@ export const GenerarAudiolibro = z
       )
       .min(1, 'Agrega al menos un capítulo')
       .max(60, 'Máximo 60 capítulos'),
+    voz: z.enum(['ef_dora', 'em_alex', 'em_santa']).default('ef_dora'),
+    velocidad: z.number().min(0.8).max(1.2).default(1),
+    // RF-20.3 Es obligatorio confirmar que la editorial autorizó la versión en audio.
+    autorizacionEditorial: z.literal(true, { error: 'Confirma que la editorial autorizó la versión en audio' }),
     // Si el libro ya tiene un audiolibro activo, lo retira y publica el nuevo.
     reemplazar: z.boolean().default(false),
   })
@@ -59,6 +72,30 @@ export const EsquemaTrabajoAudiolibro = z.object({
 export type TrabajoAudiolibro = z.infer<typeof EsquemaTrabajoAudiolibro>;
 
 export const ParametroTrabajo = z.object({ trabajoId: z.string().uuid() });
+
+// GET /api/admin/digital · RF-20.1 Libros con derechos digitales · RF-20.6 Indicadores
+export type PanelDigital = {
+  indicadores: {
+    libros_con_derechos: number;
+    audiolibros: number;
+    audiolibros_ia: number;
+    clientes_con_progreso: number;
+  };
+  libros: {
+    libro_id: number;
+    titulo: string;
+    autores: string | null;
+    texto: { recurso_id: number; total_paginas: number | null; activo: boolean } | null;
+    audio: {
+      recurso_id: number;
+      duracion_segundos: number | null;
+      generado_ia: boolean;
+      voz_narracion: string | null;
+      activo: boolean;
+    } | null;
+    lectores: number;
+  }[];
+};
 
 // Los MP3 se sirven en GET /api/archivos/audiolibros/:archivo (requiere sesión).
 export const RUTA_ARCHIVOS_AUDIO = '/api/archivos/audiolibros';

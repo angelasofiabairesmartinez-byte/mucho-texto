@@ -5,15 +5,15 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { RUTA_ARCHIVOS_AUDIO, type GenerarAudiolibro, type TrabajoAudiolibro } from '@muchotexto/shared';
+import { RUTA_ARCHIVOS_AUDIO, nombreVoz, type GenerarAudiolibro, type PanelDigital, type TrabajoAudiolibro } from '@muchotexto/shared';
 import { prisma } from '../../compartido/db.js';
 import { ErrorApp } from '../../compartido/errores.js';
-import { NOMBRE_VOZ, codificarMp3, narrar } from './voz.js';
+import { codificarMp3, narrar } from './voz.js';
 
 // Carpeta donde se guardan los MP3 (no se sube al repo).
 export const CARPETA_AUDIO = path.resolve(process.env.ALMACEN_DIR ?? path.join(process.cwd(), '../../../almacen'), 'audiolibros');
 
-type Pedido = { capitulos: { titulo: string; texto: string }[]; reemplazar: boolean };
+type Pedido = { capitulos: { titulo: string; texto: string }[]; reemplazar: boolean; voz: string; velocidad: number };
 
 const trabajos = new Map<string, TrabajoAudiolibro>();
 let cola: Promise<void> = Promise.resolve(); // uno a la vez: narrar usa mucho CPU
@@ -46,7 +46,7 @@ export async function crearTrabajo(libroId: number, d: GenerarAudiolibro): Promi
     resultado: null,
   });
 
-  const pedido: Pedido = { capitulos: d.capitulos, reemplazar: d.reemplazar ?? false };
+  const pedido: Pedido = { capitulos: d.capitulos, reemplazar: d.reemplazar ?? false, voz: d.voz ?? 'ef_dora', velocidad: d.velocidad ?? 1 };
   cola = cola.then(() => generar(trabajoId, libroId, pedido)).catch(() => undefined);
   return trabajoId;
 }
@@ -70,7 +70,7 @@ async function generar(trabajoId: string, libroId: number, pedido: Pedido) {
     for (const [i, c] of pedido.capitulos.entries()) {
       t.capitulo_actual = i + 1;
       // Se lee el título antes del capítulo, como en un audiolibro.
-      const audio = await narrar(`${c.titulo}.\n\n${c.texto}`);
+      const audio = await narrar(`${c.titulo}.\n\n${c.texto}`, pedido.voz, pedido.velocidad);
       capitulos.push({ numero: i + 1, titulo: c.titulo, posicion_inicio: Math.floor(segundos) });
       partes.push(audio.pcm);
       muestrasPorSegundo = audio.muestrasPorSegundo;
@@ -94,7 +94,7 @@ async function generar(trabajoId: string, libroId: number, pedido: Pedido) {
         @ruta_archivo = ${ruta},
         @duracion_segundos = ${duracion},
         @generado_ia = 1,
-        @voz_narracion = ${`Kokoro · ${NOMBRE_VOZ}`},
+        @voz_narracion = ${`Kokoro · ${nombreVoz(pedido.voz)} (${pedido.voz})`},
         @capitulos = ${JSON.stringify(capitulos)}`;
 
     if (anterior?.ruta_archivo.startsWith(`${RUTA_ARCHIVOS_AUDIO}/`)) {
@@ -110,4 +110,57 @@ async function generar(trabajoId: string, libroId: number, pedido: Pedido) {
     const sql = (e as { meta?: { driverAdapterError?: { cause?: { message?: string } } } })?.meta?.driverAdapterError?.cause?.message;
     t.mensaje = sql ?? (e instanceof Error ? e.message : 'No se pudo generar el audiolibro.');
   }
+}
+
+// RF-20.1 Libros con derechos digitales y el estado de su texto y audio · RF-20.6 Indicadores.
+export async function panelDigital(): Promise<PanelDigital> {
+  const filas = await prisma.$queryRaw<
+    {
+      libro_id: number; titulo: string; autores: string | null;
+      texto_id: number | null; total_paginas: number | null; texto_estado: number | null;
+      audio_id: number | null; duracion_segundos: number | null; generado_ia: number | null; voz_narracion: string | null; audio_estado: number | null;
+      lectores: number;
+    }[]
+  >`
+    SELECT v.libro_id, v.titulo, v.autores,
+           t.id AS texto_id, t.total_paginas, t.estado AS texto_estado,
+           a.id AS audio_id, a.duracion_segundos, a.generado_ia, a.voz_narracion, a.estado AS audio_estado,
+           (SELECT COUNT(DISTINCT pl.cliente_id) FROM dbo.progresolectura pl
+              INNER JOIN dbo.recursodigital r ON r.id = pl.recurso_digital_id
+            WHERE r.libro_id = v.libro_id) AS lectores
+    FROM dbo.vw_inventario_libros v
+      LEFT JOIN dbo.recursodigital t ON t.libro_id = v.libro_id AND t.tipo = N'T'
+      LEFT JOIN dbo.recursodigital a ON a.libro_id = v.libro_id AND a.tipo = N'A'
+    WHERE v.permite_digital = 1
+    ORDER BY v.titulo`;
+
+  const [ind] = await prisma.$queryRaw<{ audiolibros: number; audiolibros_ia: number; clientes_con_progreso: number }[]>`
+    SELECT (SELECT COUNT(*) FROM dbo.recursodigital r WHERE r.tipo = N'A' AND r.estado = 1) AS audiolibros,
+           (SELECT COUNT(*) FROM dbo.recursodigital r WHERE r.tipo = N'A' AND r.estado = 1 AND r.generado_ia = 1) AS audiolibros_ia,
+           (SELECT COUNT(DISTINCT pl.cliente_id) FROM dbo.progresolectura pl) AS clientes_con_progreso`;
+
+  return {
+    indicadores: {
+      libros_con_derechos: filas.length,
+      audiolibros: Number(ind?.audiolibros ?? 0),
+      audiolibros_ia: Number(ind?.audiolibros_ia ?? 0),
+      clientes_con_progreso: Number(ind?.clientes_con_progreso ?? 0),
+    },
+    libros: filas.map((f) => ({
+      libro_id: f.libro_id,
+      titulo: f.titulo,
+      autores: f.autores,
+      texto: f.texto_id ? { recurso_id: f.texto_id, total_paginas: f.total_paginas, activo: f.texto_estado === 1 } : null,
+      audio: f.audio_id
+        ? {
+            recurso_id: f.audio_id,
+            duracion_segundos: f.duracion_segundos,
+            generado_ia: f.generado_ia === 1,
+            voz_narracion: f.voz_narracion,
+            activo: f.audio_estado === 1,
+          }
+        : null,
+      lectores: Number(f.lectores),
+    })),
+  };
 }

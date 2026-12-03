@@ -11,9 +11,15 @@ import {
 } from '@muchotexto/shared';
 import { documentar } from '../../compartido/docs.js';
 import { requiereRol } from '../../compartido/rol.js';
-import { CARPETA_AUDIO, consultarTrabajo, crearTrabajo } from './audiolibros.servicio.js';
+import { CARPETA_AUDIO, consultarTrabajo, crearTrabajo, panelDigital } from './audiolibros.servicio.js';
 
 export const rutasAudiolibros = Router();
+
+// RF-20.1 y RF-20.6 Panel de la biblioteca digital.
+documentar({ metodo: 'get', ruta: '/api/admin/digital', modulo: 'Audiolibros con IA', resumen: 'Libros con derechos digitales e indicadores' });
+rutasAudiolibros.get('/admin/digital', requiereRol('Administrador'), async (_req, res) => {
+  res.json({ ok: true, data: await panelDigital() });
+});
 
 // RF-20.3 Generar audiolibro con IA: responde de inmediato con el número de trabajo.
 documentar({
