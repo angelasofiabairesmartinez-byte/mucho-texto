@@ -97,5 +97,20 @@ export type PanelDigital = {
   }[];
 };
 
+// GET /api/mi-cuenta/audiolibros/:recursoId · Pantalla 11 (RF-11.4, RF-11.5, RF-11.6)
+export const ParametroRecurso = z.object({ recursoId: z.coerce.number().int().positive() });
+export type Escucha = {
+  recurso_id: number;
+  libro_id: number;
+  titulo: string;
+  autores: string | null;
+  ruta_archivo: string;
+  duracion_segundos: number;
+  generado_ia: boolean;
+  voz_narracion: string | null;
+  capitulos: { numero: number; titulo: string; posicion_inicio: number }[];
+  posicion_actual: number; // segundo donde se quedó (progresolectura)
+};
+
 // Los MP3 se sirven en GET /api/archivos/audiolibros/:archivo (requiere sesión).
 export const RUTA_ARCHIVOS_AUDIO = '/api/archivos/audiolibros';

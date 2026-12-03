@@ -106,7 +106,7 @@ export function BibliotecaDigital() {
                         <Etiqueta tono={l.audio.generado_ia ? 'info' : 'exito'}>
                           {l.audio.generado_ia ? `IA · ${nombreVoz(l.audio.voz_narracion)}` : 'Grabado'}
                         </Etiqueta>
-                        <p className="text-xs text-stone-500">{duracion(l.audio.duracion_segundos)}</p>
+                        <p className="text-xs text-stone-500">{duracion(l.audio.duracion_segundos)} · N.º {l.audio.recurso_id}</p>
                       </div>
                     ) : (
                       <Etiqueta>{l.audio ? 'Retirado' : 'Sin audio'}</Etiqueta>

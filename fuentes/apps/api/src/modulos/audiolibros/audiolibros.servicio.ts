@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { RUTA_ARCHIVOS_AUDIO, nombreVoz, type GenerarAudiolibro, type PanelDigital, type TrabajoAudiolibro } from '@muchotexto/shared';
+import { RUTA_ARCHIVOS_AUDIO, nombreVoz, type Escucha, type GenerarAudiolibro, type PanelDigital, type TrabajoAudiolibro } from '@muchotexto/shared';
 import { prisma } from '../../compartido/db.js';
 import { ErrorApp } from '../../compartido/errores.js';
 import { codificarMp3, narrar } from './voz.js';
@@ -162,5 +162,39 @@ export async function panelDigital(): Promise<PanelDigital> {
         : null,
       lectores: Number(f.lectores),
     })),
+  };
+}
+
+// Pantalla 11: datos del audiolibro y el segundo donde se quedó el cliente.
+// RF-10.8 / RF-11: solo audiolibros activos de libros con permite_digital = 1.
+export async function escucha(clienteId: number, recursoId: number): Promise<Escucha> {
+  const [r] = await prisma.$queryRaw<
+    { recurso_id: number; libro_id: number; titulo: string; autores: string | null; ruta_archivo: string;
+      duracion_segundos: number | null; generado_ia: number; voz_narracion: string | null; posicion_actual: number | null }[]
+  >`
+    SELECT r.id AS recurso_id, r.libro_id, v.titulo, v.autores, r.ruta_archivo, r.duracion_segundos,
+           r.generado_ia, r.voz_narracion, pl.posicion_actual
+    FROM dbo.recursodigital r
+      INNER JOIN dbo.vw_inventario_libros v ON v.libro_id = r.libro_id
+      LEFT JOIN dbo.progresolectura pl ON pl.recurso_digital_id = r.id AND pl.cliente_id = ${clienteId}
+    WHERE r.id = ${recursoId} AND r.tipo = N'A' AND r.estado = 1 AND v.permite_digital = 1`;
+  if (!r) throw new ErrorApp(404, 'NO_DISPONIBLE', 'Este audiolibro no está disponible.');
+
+  const capitulos = await prisma.$queryRaw<{ numero: number; titulo: string; posicion_inicio: number }[]>`
+    SELECT c.numero, c.titulo, c.posicion_inicio FROM dbo.capitulorecurso c
+    WHERE c.recurso_digital_id = ${recursoId}
+    ORDER BY c.posicion_inicio`;
+
+  return {
+    recurso_id: r.recurso_id,
+    libro_id: r.libro_id,
+    titulo: r.titulo,
+    autores: r.autores,
+    ruta_archivo: r.ruta_archivo,
+    duracion_segundos: r.duracion_segundos ?? 0,
+    generado_ia: r.generado_ia === 1,
+    voz_narracion: r.voz_narracion,
+    capitulos: capitulos.map((c) => ({ numero: Number(c.numero), titulo: c.titulo, posicion_inicio: Number(c.posicion_inicio) })),
+    posicion_actual: r.posicion_actual ?? 0,
   };
 }

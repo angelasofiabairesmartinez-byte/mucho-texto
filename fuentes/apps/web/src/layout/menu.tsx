@@ -8,6 +8,7 @@ import { Perfil } from '../pantallas/08-perfil/Pantalla';
 import { MiBiblioteca } from '../pantallas/09-mi-biblioteca/Pantalla';
 import { Lector } from '../pantallas/10-lector/Pantalla';
 import { InicioEmpleado } from '../pantallas/13-inicio-empleado/Pantalla';
+import { Audiolibro } from '../pantallas/11-audiolibro/Pantalla';
 import { BibliotecaDigital } from '../pantallas/20-biblioteca-digital/Pantalla';
 import { PrestamosDevoluciones } from '../pantallas/14-prestamos-devoluciones/Pantalla';
 import { Caja } from '../pantallas/15-caja/Pantalla';
@@ -42,7 +43,7 @@ export const menu: ItemMenu[] = [
   { numero: '08', etiqueta: 'Perfil y credencial QR', ruta: '/perfil', roles: ['Cliente'], bloque: 3, grupo: 'Cliente', componente: Perfil },
   { numero: '09', etiqueta: 'Mi biblioteca digital', ruta: '/mi-biblioteca', roles: ['Cliente'], bloque: 3, grupo: 'Cliente', componente: MiBiblioteca },
   { numero: '10', etiqueta: 'Lector', ruta: '/leer/:recursoId', roles: ['Cliente'], bloque: 3, grupo: 'Cliente', componente: Lector },
-  { numero: '11', etiqueta: 'Audiolibro', ruta: '/escuchar/:recursoId', roles: ['Cliente'], bloque: 3, grupo: 'Cliente' },
+  { numero: '11', etiqueta: 'Audiolibro', ruta: '/escuchar/:recursoId', roles: ['Cliente'], bloque: 3, grupo: 'Cliente', componente: Audiolibro },
   { numero: '12', etiqueta: 'Lista de deseos', ruta: '/deseos', roles: ['Cliente'], bloque: 4, grupo: 'Cliente' },
   { numero: '13', etiqueta: 'Inicio del empleado', ruta: '/empleado', roles: EMPLEADO, bloque: 4, grupo: 'Empleado', componente: InicioEmpleado },
   { numero: '14', etiqueta: 'Préstamos y devoluciones', ruta: '/empleado/prestamos', roles: ['Bibliotecario', 'Operador de préstamos'], bloque: 4, grupo: 'Empleado', componente: PrestamosDevoluciones },

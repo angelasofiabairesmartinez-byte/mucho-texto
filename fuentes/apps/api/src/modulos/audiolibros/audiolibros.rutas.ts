@@ -6,12 +6,14 @@ import {
   EsquemaTrabajoCreado,
   GenerarAudiolibro,
   ParametroLibro,
+  ParametroRecurso,
   ParametroTrabajo,
   RUTA_ARCHIVOS_AUDIO,
 } from '@muchotexto/shared';
 import { documentar } from '../../compartido/docs.js';
 import { requiereRol } from '../../compartido/rol.js';
-import { CARPETA_AUDIO, consultarTrabajo, crearTrabajo, panelDigital } from './audiolibros.servicio.js';
+import { ErrorApp } from '../../compartido/errores.js';
+import { CARPETA_AUDIO, consultarTrabajo, crearTrabajo, escucha, panelDigital } from './audiolibros.servicio.js';
 
 export const rutasAudiolibros = Router();
 
@@ -55,6 +57,21 @@ documentar({
 rutasAudiolibros.get('/admin/audiolibros/trabajos/:trabajoId', requiereRol('Administrador'), (req, res) => {
   const { trabajoId } = ParametroTrabajo.parse(req.params);
   res.json({ ok: true, data: consultarTrabajo(trabajoId) });
+});
+
+// Pantalla 11: audiolibro con capítulos y el segundo donde se quedó el cliente.
+documentar({
+  metodo: 'get',
+  ruta: '/api/mi-cuenta/audiolibros/:recursoId',
+  modulo: 'Audiolibros con IA',
+  resumen: 'Datos del audiolibro para el reproductor',
+  params: ParametroRecurso,
+});
+rutasAudiolibros.get('/mi-cuenta/audiolibros/:recursoId', requiereRol('Cliente'), async (req, res) => {
+  const { recursoId } = ParametroRecurso.parse(req.params);
+  const clienteId = req.usuario?.clienteId;
+  if (!clienteId) throw new ErrorApp(403, 'PERFIL_NO_CLIENTE', 'La cuenta no está vinculada a un cliente.');
+  res.json({ ok: true, data: await escucha(clienteId, recursoId) });
 });
 
 // MP3 de los audiolibros para el reproductor (permite adelantar: Range).
