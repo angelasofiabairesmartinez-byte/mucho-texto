@@ -15,6 +15,7 @@ type Recurso = Datos['recursos'][number];
 type Pestana = 'leyendo' | 'audio' | 'terminados';
 
 const duracion = (segundos: number) => {
+  if (segundos < 60) return `${Math.max(0, Math.round(segundos))} s`;
   const h = Math.floor(segundos / 3600);
   const m = Math.round((segundos % 3600) / 60);
   return h > 0 ? `${h} h ${m} min` : `${m} min`;
@@ -44,7 +45,7 @@ function TarjetaRecurso({ r }: { r: Recurso }) {
         </div>
         <p className="text-xs text-stone-500">{avance(r)}</p>
       </div>
-      <span aria-hidden className="self-center text-xl">{r.tipo === 'T' ? '›' : '▶'}</span>
+      <span aria-hidden className="self-center text-xl">{r.tipo === 'T' ? '›' : '▶\uFE0E'}</span>
     </Link>
   );
 }
