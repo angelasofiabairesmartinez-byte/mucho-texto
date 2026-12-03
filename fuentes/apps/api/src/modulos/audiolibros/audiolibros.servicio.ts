@@ -215,19 +215,24 @@ export async function misLibros(clienteId: number): Promise<MiBiblioteca> {
     WHERE pl.cliente_id = ${clienteId} AND r.estado = 1
     ORDER BY pl.fecha_ultima_lectura DESC`;
 
+  // Recursos activos que el cliente no ha abierto; los publicados más recientemente primero.
   const disponibles = await prisma.$queryRaw<
-    { libro_id: number; titulo: string; autores: string | null; tiene_texto: number; tiene_audio: number }[]
+    { libro_id: number; titulo: string; autores: string | null; recurso_texto_id: number | null; recurso_audio_id: number | null }[]
   >`
-    SELECT TOP 8 v.libro_id, v.titulo, v.autores,
-           CASE WHEN EXISTS (SELECT 1 FROM dbo.recursodigital r WHERE r.libro_id = v.libro_id AND r.tipo = N'T' AND r.estado = 1) THEN 1 ELSE 0 END AS tiene_texto,
-           CASE WHEN EXISTS (SELECT 1 FROM dbo.recursodigital r WHERE r.libro_id = v.libro_id AND r.tipo = N'A' AND r.estado = 1) THEN 1 ELSE 0 END AS tiene_audio
-    FROM dbo.vw_inventario_libros v
-    WHERE v.permite_digital = 1
-      AND EXISTS (SELECT 1 FROM dbo.recursodigital r WHERE r.libro_id = v.libro_id AND r.estado = 1)
-      AND NOT EXISTS (SELECT 1 FROM dbo.progresolectura pl
-                        INNER JOIN dbo.recursodigital r ON r.id = pl.recurso_digital_id
-                      WHERE pl.cliente_id = ${clienteId} AND r.libro_id = v.libro_id)
-    ORDER BY v.libro_id DESC`;
+    SELECT TOP 12 x.libro_id, x.titulo, x.autores, x.recurso_texto_id, x.recurso_audio_id
+    FROM (
+      SELECT v.libro_id, v.titulo, v.autores,
+             MAX(CASE WHEN r.tipo = N'T' AND pl.id IS NULL THEN r.id END) AS recurso_texto_id,
+             MAX(CASE WHEN r.tipo = N'A' AND pl.id IS NULL THEN r.id END) AS recurso_audio_id,
+             MAX(r.fecha_publicacion) AS publicado
+      FROM dbo.vw_inventario_libros v
+        INNER JOIN dbo.recursodigital r ON r.libro_id = v.libro_id AND r.estado = 1
+        LEFT JOIN dbo.progresolectura pl ON pl.recurso_digital_id = r.id AND pl.cliente_id = ${clienteId}
+      WHERE v.permite_digital = 1
+      GROUP BY v.libro_id, v.titulo, v.autores
+    ) x
+    WHERE x.recurso_texto_id IS NOT NULL OR x.recurso_audio_id IS NOT NULL
+    ORDER BY x.publicado DESC, x.libro_id DESC`;
 
   const [notas] = await prisma.$queryRaw<{ subrayados: number; notas: number; libros: number }[]>`
     SELECT SUM(CASE WHEN n.tipo = N'S' THEN 1 ELSE 0 END) AS subrayados,
@@ -248,7 +253,7 @@ export async function misLibros(clienteId: number): Promise<MiBiblioteca> {
       porcentaje: Number(r.porcentaje),
       fecha_ultima_lectura: r.fecha_ultima_lectura ? new Date(r.fecha_ultima_lectura).toISOString().slice(0, 10) : null,
     })),
-    disponibles: disponibles.map((d) => ({ ...d, tiene_texto: d.tiene_texto === 1, tiene_audio: d.tiene_audio === 1 })),
+    disponibles,
     notas: { subrayados: Number(notas?.subrayados ?? 0), notas: Number(notas?.notas ?? 0), libros: Number(notas?.libros ?? 0) },
   };
 }
