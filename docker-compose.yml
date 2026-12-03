@@ -1,6 +1,7 @@
 # Mucho Texto - servicios locales
 #   docker compose up -d            -> SQL Server + creación de la BD con datos
 #   docker compose run --rm db-init -> vuelve a crear la BD desde cero
+#   docker compose --profile ia up -d voz -> voz con IA para los audiolibros (Piper)
 # Los servicios de monitoreo, S3 y SearXNG se agregan con perfiles
 # (docker compose --profile extras up -d) cuando estén listos.
 services:
@@ -36,6 +37,16 @@ services:
       - ./base-de-datos:/base-de-datos:ro
     entrypoint: ["bash", "/base-de-datos/ejecutar.sh"]
     restart: "no"
+
+  # Texto a voz para generar audiolibros (pantalla 20). POST /synthesize {"text": "..."} -> WAV
+  voz:
+    build: ./servicios/voz
+    image: muchotexto-voz
+    container_name: muchotexto-voz
+    profiles: ["ia"]
+    ports:
+      - "127.0.0.1:${VOZ_PORT:-5050}:5000"
+    restart: unless-stopped
 
 volumes:
   db-datos:
