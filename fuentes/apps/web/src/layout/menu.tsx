@@ -10,6 +10,7 @@ import { Lector } from '../pantallas/10-lector/Pantalla';
 import { InicioEmpleado } from '../pantallas/13-inicio-empleado/Pantalla';
 import { PrestamosDevoluciones } from '../pantallas/14-prestamos-devoluciones/Pantalla';
 import { Caja } from '../pantallas/15-caja/Pantalla';
+import { CatalogoInventario } from '../pantallas/17-catalogo-inventario/Pantalla';
 import { ClientesCredenciales } from '../pantallas/16-clientes-credenciales/Pantalla';
 
 // ============================================================
@@ -47,7 +48,7 @@ export const menu: ItemMenu[] = [
   { numero: '14', etiqueta: 'Préstamos y devoluciones', ruta: '/empleado/prestamos', roles: ['Bibliotecario', 'Operador de préstamos'], bloque: 4, grupo: 'Empleado', componente: PrestamosDevoluciones },
   { numero: '15', etiqueta: 'Caja', ruta: '/empleado/caja', roles: ['Cajero', 'Vendedor'], bloque: 4, grupo: 'Empleado', componente: Caja },
   { numero: '16', etiqueta: 'Clientes y credenciales', ruta: '/empleado/clientes', roles: ['Bibliotecario', 'Atención al cliente'], bloque: 4, grupo: 'Empleado', componente: ClientesCredenciales },
-  { numero: '17', etiqueta: 'Catálogo e inventario', ruta: '/empleado/inventario', roles: ['Inventario', 'Bibliotecario'], bloque: 4, grupo: 'Empleado' },
+  { numero: '17', etiqueta: 'Catálogo e inventario', ruta: '/empleado/inventario', roles: ['Inventario', 'Bibliotecario'], bloque: 4, grupo: 'Empleado', componente: CatalogoInventario },
   { numero: '18', etiqueta: 'Panel de reportes', ruta: '/admin', roles: ADMIN, bloque: 4, grupo: 'Administración' },
   { numero: '19', etiqueta: 'Compras y proveedores', ruta: '/admin/compras', roles: [...ADMIN, 'Compras'], bloque: 4, grupo: 'Administración' },
   { numero: '20', etiqueta: 'Biblioteca digital', ruta: '/admin/digital', roles: ['Administrador'], bloque: 3, grupo: 'Administración' },
