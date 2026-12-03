@@ -10,7 +10,9 @@ import { rutasPrestamos } from './modulos/prestamos/prestamos.rutas.js';
 import { auth } from './compartido/auth.js';
 import { rutasClientes } from './modulos/clientes/clientes.rutas.js';
 import { rutasDigital } from './modulos/digital/digital.rutas.js';
-import { requiereRol } from './compartido/rol.js';
+import { requiereRol, requiereSesion } from './compartido/rol.js';
+import { rutasCompras } from './modulos/compras/compras.rutas.js';
+import { rutasVentas } from './modulos/ventas/ventas.rutas.js';
 
 export const app = express();
 app.use(cors({ origin: process.env.WEB_URL ?? 'http://localhost:5173', credentials: true }));
@@ -27,6 +29,31 @@ app.get('/api/salud', async (_req, res) => {
   }
 });
 
+// Comprueba si la identidad autenticada ya tiene un perfil interno.
+app.get('/api/registro/estado', requiereSesion(), async (req, res) => {
+  const cuenta = await prisma.auth_user.findUnique({
+    where: { id: req.identidad!.authUserId },
+    select: { usuarioId: true },
+  });
+
+  if (!cuenta) {
+    return res.status(404).json({
+      ok: false,
+      error: {
+        codigo: 'CUENTA_NO_ENCONTRADA',
+        mensaje: 'No se encontró la cuenta autenticada',
+      },
+    });
+  }
+
+  res.json({
+    ok: true,
+    data: {
+      registroPendiente: cuenta.usuarioId === null,
+    },
+  });
+});
+
 // Devuelve los datos del usuario autenticado y su rol real.
 app.get('/api/sesion', requiereRol(), (req, res) => {
   res.json({
@@ -40,6 +67,8 @@ app.use('/api', rutasCatalogo);
 app.use('/api', rutasPrestamos);
 app.use('/api', rutasClientes);
 app.use('/api', rutasDigital);
+app.use('/api', rutasCompras);
+app.use('/api', rutasVentas);
 
 // Swagger en /api/docs (después de registrar los módulos)
 app.get('/api/docs.json', (_req, res) => res.json(especificacion()));
@@ -47,3 +76,4 @@ app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(undefined, { swaggerOption
 
 app.use(noEncontrado);
 app.use(manejarErrores);
+

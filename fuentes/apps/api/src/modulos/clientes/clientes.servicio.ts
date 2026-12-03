@@ -1,5 +1,9 @@
 
 import { prisma } from '../../compartido/db.js';
+import { randomBytes } from 'node:crypto';
+import { hashPassword } from 'better-auth/crypto';
+import { ErrorApp } from '../../compartido/errores.js';
+import type { CompletarRegistroCliente, ReservaCreada } from '@muchotexto/shared';
 
 export type PrestamoVigente = {
   cliente_id: number;
@@ -509,4 +513,125 @@ export async function obtenerCredencialesEmpleados(): Promise<CredencialEmpleado
     FROM dbo.vw_empleados_credenciales
     ORDER BY empleado ASC;
   `;
+}
+
+export async function completarRegistroCliente(
+  authUserId: string,
+  nombre: string,
+  correo: string,
+  datos: CompletarRegistroCliente,
+) {
+  if (!nombre.trim() || nombre.trim().length > 60) {
+    throw new ErrorApp(
+      400,
+      'NOMBRE_INVALIDO',
+      'El nombre de Google debe tener entre 1 y 60 caracteres',
+    );
+  }
+
+  const nombreUsuario = `google_${authUserId}`;
+  const contrasenaAleatoria = randomBytes(32).toString('hex');
+  const contrasenaHash = await hashPassword(contrasenaAleatoria);
+
+  return prisma.$transaction(async (tx) => {
+    const cuenta = await tx.auth_user.findUnique({
+      where: { id: authUserId },
+      select: { id: true, email: true, usuarioId: true, emailVerified: true },
+    });
+
+    if (!cuenta || cuenta.email !== correo || !cuenta.emailVerified) {
+      throw new ErrorApp(
+        403,
+        'IDENTIDAD_NO_VERIFICADA',
+        'La cuenta de Google no está verificada',
+      );
+    }
+
+    if (cuenta.usuarioId !== null) {
+      throw new ErrorApp(
+        409,
+        'REGISTRO_COMPLETADO',
+        'Esta cuenta ya tiene un perfil interno',
+      );
+    }
+
+    const filas = await tx.$queryRaw<
+      {
+        cliente_id: number;
+        persona_id: number;
+        credencial_id: number;
+        usuario_id: number;
+        fecha_vencimiento: Date;
+      }[]
+    >`
+      EXEC dbo.sp_registrar_cliente
+        @nombre = ${nombre.trim()},
+        @segundo_nombre = NULL,
+        @apellido = ${datos.apellido},
+        @segundo_apellido = NULL,
+        @correo = ${correo},
+        @genero = NULL,
+        @fecha_nacimiento = NULL,
+        @telefono = ${datos.telefono},
+        @tipo_telefono = ${'P'},
+        @tipo_cliente_id = ${12},
+        @nombre_usuario = ${nombreUsuario},
+        @contrasena_hash = ${contrasenaHash},
+        @empleado_id = NULL
+    `;
+
+    const resultado = filas[0];
+
+    if (!resultado) {
+      throw new ErrorApp(
+        500,
+        'REGISTRO_SIN_RESULTADO',
+        'El procedimiento no devolvió los datos del registro',
+      );
+    }
+
+    const vinculacion = await tx.auth_user.updateMany({
+      where: {
+        id: authUserId,
+        usuarioId: null,
+      },
+      data: {
+        usuarioId: resultado.usuario_id,
+      },
+    });
+
+    if (vinculacion.count !== 1) {
+      throw new ErrorApp(
+        409,
+        'ERROR_VINCULACION',
+        'No se pudo vincular la cuenta. El registro fue cancelado.',
+      );
+    }
+
+    return resultado;
+  });
+}
+
+
+export async function crearReserva(
+  clienteId: number,
+  libroId: number,
+): Promise<ReservaCreada> {
+  const filas = await prisma.$queryRaw<ReservaCreada[]>`
+    EXEC dbo.sp_crear_reserva
+      @cliente_id = ${clienteId},
+      @libro_id = ${libroId}
+  `;
+
+  const fila = filas[0];
+
+  if (!fila) {
+    throw new ErrorApp(
+      500,
+      'RESERVA_SIN_RESULTADO',
+      'El procedimiento no devolvió los datos de la reserva',
+    );
+  }
+
+  return fila;
 }

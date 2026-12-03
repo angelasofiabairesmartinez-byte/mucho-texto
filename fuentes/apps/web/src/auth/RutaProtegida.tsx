@@ -1,4 +1,5 @@
 
+
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { useSesion } from './sesion';
@@ -18,27 +19,32 @@ export function RutaProtegida({
     return <Mensaje tipo="info">Comprobando sesión...</Mensaje>;
   }
 
+  if (sesion.error) {
+    return (
+      <Mensaje tipo="error">
+        No se pudo verificar tu cuenta. Intenta iniciar sesión nuevamente.
+      </Mensaje>
+    );
+  }
+
+  if (sesion.registroPendiente) {
+    return <Navigate to="/completar-registro" replace />;
+  }
+
   // Las rutas sin roles definidos son públicas.
   if (roles.length === 0) {
     return <>{children}</>;
   }
-if (sesion.error) {
-  return (
-    <Mensaje tipo="error">
-      No se pudo verificar tu cuenta. Intenta iniciar sesión nuevamente.
-    </Mensaje>
-  );
-}
 
-if (!sesion.autenticado) {
-  return (
-    <Navigate
-      to="/entrar"
-      state={{ from: location }}
-      replace
-    />
-  );
-}
+  if (!sesion.autenticado) {
+    return (
+      <Navigate
+        to="/entrar"
+        state={{ from: location }}
+        replace
+      />
+    );
+  }
 
   if (!sesion.rol) {
     return <Mensaje tipo="info">Cargando permisos...</Mensaje>;
