@@ -13,7 +13,7 @@ import {
 import { documentar } from '../../compartido/docs.js';
 import { requiereRol } from '../../compartido/rol.js';
 import { ErrorApp } from '../../compartido/errores.js';
-import { CARPETA_AUDIO, consultarTrabajo, crearTrabajo, escucha, panelDigital } from './audiolibros.servicio.js';
+import { CARPETA_AUDIO, consultarTrabajo, crearTrabajo, escucha, misLibros, panelDigital } from './audiolibros.servicio.js';
 
 export const rutasAudiolibros = Router();
 
@@ -72,6 +72,14 @@ rutasAudiolibros.get('/mi-cuenta/audiolibros/:recursoId', requiereRol('Cliente')
   const clienteId = req.usuario?.clienteId;
   if (!clienteId) throw new ErrorApp(403, 'PERFIL_NO_CLIENTE', 'La cuenta no está vinculada a un cliente.');
   res.json({ ok: true, data: await escucha(clienteId, recursoId) });
+});
+
+// Pantalla 09: libros que el cliente lee o escucha, con su avance.
+documentar({ metodo: 'get', ruta: '/api/mi-cuenta/mis-libros', modulo: 'Audiolibros con IA', resumen: 'Mi biblioteca digital' });
+rutasAudiolibros.get('/mi-cuenta/mis-libros', requiereRol('Cliente'), async (req, res) => {
+  const clienteId = req.usuario?.clienteId;
+  if (!clienteId) throw new ErrorApp(403, 'PERFIL_NO_CLIENTE', 'La cuenta no está vinculada a un cliente.');
+  res.json({ ok: true, data: await misLibros(clienteId) });
 });
 
 // MP3 de los audiolibros para el reproductor (permite adelantar: Range).

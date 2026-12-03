@@ -7,12 +7,12 @@ import { MisReservas } from '../pantallas/06-mis-reservas/Pantalla';
 import { Perfil } from '../pantallas/08-perfil/Pantalla';
 import { MiBiblioteca } from '../pantallas/09-mi-biblioteca/Pantalla';
 import { Lector } from '../pantallas/10-lector/Pantalla';
-import { InicioEmpleado } from '../pantallas/13-inicio-empleado/Pantalla';
 import { Audiolibro } from '../pantallas/11-audiolibro/Pantalla';
-import { BibliotecaDigital } from '../pantallas/20-biblioteca-digital/Pantalla';
+import { InicioEmpleado } from '../pantallas/13-inicio-empleado/Pantalla';
 import { PrestamosDevoluciones } from '../pantallas/14-prestamos-devoluciones/Pantalla';
 import { Caja } from '../pantallas/15-caja/Pantalla';
 import { ClientesCredenciales } from '../pantallas/16-clientes-credenciales/Pantalla';
+import { BibliotecaDigital } from '../pantallas/20-biblioteca-digital/Pantalla';
 
 // ============================================================
 // Las 22 pantallas del documento de mockups.

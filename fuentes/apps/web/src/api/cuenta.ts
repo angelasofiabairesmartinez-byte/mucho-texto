@@ -308,22 +308,9 @@ export function useEditarPerfil() {
 // ------------------------------------------------------------
 // Pantalla 09 · Mi biblioteca digital
 // ------------------------------------------------------------
-function miBibliotecaDePrueba(): MiBiblioteca {
-  const notas = [...datos.notas.entries()];
-  return {
-    recursos: datos.recursos.map((r) => ({ ...r, porcentaje: porcentaje(r.posicion_actual, r.total) })),
-    disponibles: datos.disponibles,
-    notas: {
-      subrayados: notas.flatMap(([, n]) => n).filter((n) => n.tipo === 'S').length,
-      notas: notas.flatMap(([, n]) => n).filter((n) => n.tipo === 'N').length,
-      libros: notas.filter(([, n]) => n.some((x) => x.tipo !== 'M')).length,
-    },
-  };
-}
-
-// Para conectar: pedir<MiBiblioteca>('/mi-cuenta/mis-libros')
+// Conectada: GET /api/mi-cuenta/mis-libros (datos reales).
 export function useMiBiblioteca() {
-  return useQuery({ queryKey: ['mi-cuenta', 'mis-libros'], queryFn: () => simular(miBibliotecaDePrueba()) });
+  return useQuery({ queryKey: ['mi-cuenta', 'mis-libros'], queryFn: () => pedir<MiBiblioteca>('/mi-cuenta/mis-libros') });
 }
 
 // ------------------------------------------------------------
@@ -340,6 +327,13 @@ export function useLectura(recursoId: number) {
   return useQuery({
     queryKey: ['mi-cuenta', 'lectura', recursoId],
     queryFn: async () => {
+      // Página y título reales si el cliente ya lo había abierto (progresolectura).
+      const real = (await pedir<MiBiblioteca>('/mi-cuenta/mis-libros').catch(() => null))?.recursos.find((x) => x.recurso_id === recursoId && x.tipo === 'T');
+      if (real) {
+        const previo = datos.recursos.find((x) => x.recurso_id === recursoId);
+        if (previo) Object.assign(previo, real);
+        else datos.recursos.unshift(real);
+      }
       let r = datos.recursos.find((x) => x.recurso_id === recursoId && x.tipo === 'T');
       const enBase = Object.entries(recursosDePrueba.texto).find(([, [id]]) => id === recursoId);
       // RF-10.8 Restricción: solo recursos de texto de libros con permite_digital = 1.
@@ -408,25 +402,15 @@ export function usePaginas(recursoId: number, desde: number, hasta: number) {
   });
 }
 
-// Para conectar: pedir<ProgresoGuardado>(`/mi-cuenta/biblioteca-digital/${recursoId}/progreso`,
-//   { method: 'PATCH', body: JSON.stringify({ posicion }) })
+// Conectada: PATCH /api/mi-cuenta/biblioteca-digital/:recursoId/progreso (dbo.sp_guardar_progreso_lectura).
 export function useGuardarProgreso(recursoId: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (posicion: number): Promise<ProgresoGuardado> => {
-      const r = datos.recursos.find((x) => x.recurso_id === recursoId);
-      if (!r) throw new ErrorApi('ERROR_SQL', 'El recurso digital no existe o fue retirado.');
-      r.posicion_actual = posicion;
-      r.fecha_ultima_lectura = hoy();
-      const capitulo = capitulosDePrueba(r.total).filter((c) => c.posicion_inicio <= posicion).at(-1) ?? null;
-      return simular({
-        progreso_id: recursoId,
-        posicion_actual: posicion,
-        porcentaje: porcentaje(posicion, r.total),
-        capitulo_numero: capitulo?.numero ?? null,
-        capitulo_titulo: capitulo?.titulo ?? null,
-      }, 100);
-    },
+    mutationFn: (posicion: number) =>
+      pedir<ProgresoGuardado>(`/mi-cuenta/biblioteca-digital/${recursoId}/progreso`, {
+        method: 'PATCH',
+        body: JSON.stringify({ posicion }),
+      }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['mi-cuenta', 'mis-libros'] }),
   });
 }

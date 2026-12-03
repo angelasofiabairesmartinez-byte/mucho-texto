@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { RUTA_ARCHIVOS_AUDIO, nombreVoz, type Escucha, type GenerarAudiolibro, type PanelDigital, type TrabajoAudiolibro } from '@muchotexto/shared';
+import { RUTA_ARCHIVOS_AUDIO, nombreVoz, type Escucha, type MiBiblioteca, type GenerarAudiolibro, type PanelDigital, type TrabajoAudiolibro } from '@muchotexto/shared';
 import { prisma } from '../../compartido/db.js';
 import { ErrorApp } from '../../compartido/errores.js';
 import { codificarMp3, narrar } from './voz.js';
@@ -196,5 +196,59 @@ export async function escucha(clienteId: number, recursoId: number): Promise<Esc
     voz_narracion: r.voz_narracion,
     capitulos: capitulos.map((c) => ({ numero: Number(c.numero), titulo: c.titulo, posicion_inicio: Number(c.posicion_inicio) })),
     posicion_actual: r.posicion_actual ?? 0,
+  };
+}
+
+// Pantalla 09 · Mi biblioteca digital (contrato MiBiblioteca de shared/cuenta.ts).
+// RF-09.1 a RF-09.6: lo que el cliente lee o escucha, su avance, notas y disponibles.
+export async function misLibros(clienteId: number): Promise<MiBiblioteca> {
+  const recursos = await prisma.$queryRaw<
+    { recurso_id: number; libro_id: number; titulo: string; autores: string | null; tipo: 'T' | 'A';
+      posicion_actual: number; total: number | null; porcentaje: number | string; fecha_ultima_lectura: Date | null }[]
+  >`
+    SELECT r.id AS recurso_id, r.libro_id, v.titulo, v.autores, r.tipo, pl.posicion_actual,
+           CASE r.tipo WHEN N'T' THEN r.total_paginas ELSE r.duracion_segundos END AS total,
+           pl.porcentaje, pl.fecha_ultima_lectura
+    FROM dbo.progresolectura pl
+      INNER JOIN dbo.recursodigital r ON r.id = pl.recurso_digital_id
+      INNER JOIN dbo.vw_inventario_libros v ON v.libro_id = r.libro_id
+    WHERE pl.cliente_id = ${clienteId} AND r.estado = 1
+    ORDER BY pl.fecha_ultima_lectura DESC`;
+
+  const disponibles = await prisma.$queryRaw<
+    { libro_id: number; titulo: string; autores: string | null; tiene_texto: number; tiene_audio: number }[]
+  >`
+    SELECT TOP 8 v.libro_id, v.titulo, v.autores,
+           CASE WHEN EXISTS (SELECT 1 FROM dbo.recursodigital r WHERE r.libro_id = v.libro_id AND r.tipo = N'T' AND r.estado = 1) THEN 1 ELSE 0 END AS tiene_texto,
+           CASE WHEN EXISTS (SELECT 1 FROM dbo.recursodigital r WHERE r.libro_id = v.libro_id AND r.tipo = N'A' AND r.estado = 1) THEN 1 ELSE 0 END AS tiene_audio
+    FROM dbo.vw_inventario_libros v
+    WHERE v.permite_digital = 1
+      AND EXISTS (SELECT 1 FROM dbo.recursodigital r WHERE r.libro_id = v.libro_id AND r.estado = 1)
+      AND NOT EXISTS (SELECT 1 FROM dbo.progresolectura pl
+                        INNER JOIN dbo.recursodigital r ON r.id = pl.recurso_digital_id
+                      WHERE pl.cliente_id = ${clienteId} AND r.libro_id = v.libro_id)
+    ORDER BY v.libro_id DESC`;
+
+  const [notas] = await prisma.$queryRaw<{ subrayados: number; notas: number; libros: number }[]>`
+    SELECT SUM(CASE WHEN n.tipo = N'S' THEN 1 ELSE 0 END) AS subrayados,
+           SUM(CASE WHEN n.tipo = N'N' THEN 1 ELSE 0 END) AS notas,
+           COUNT(DISTINCT CASE WHEN n.tipo <> N'M' THEN n.recurso_digital_id END) AS libros
+    FROM dbo.notalectura n
+    WHERE n.cliente_id = ${clienteId}`;
+
+  return {
+    recursos: recursos.map((r) => ({
+      recurso_id: r.recurso_id,
+      libro_id: r.libro_id,
+      titulo: r.titulo,
+      autores: r.autores,
+      tipo: r.tipo,
+      posicion_actual: Number(r.posicion_actual),
+      total: Number(r.total ?? 0),
+      porcentaje: Number(r.porcentaje),
+      fecha_ultima_lectura: r.fecha_ultima_lectura ? new Date(r.fecha_ultima_lectura).toISOString().slice(0, 10) : null,
+    })),
+    disponibles: disponibles.map((d) => ({ ...d, tiene_texto: d.tiene_texto === 1, tiene_audio: d.tiene_audio === 1 })),
+    notas: { subrayados: Number(notas?.subrayados ?? 0), notas: Number(notas?.notas ?? 0), libros: Number(notas?.libros ?? 0) },
   };
 }
