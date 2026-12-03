@@ -155,7 +155,7 @@ function Reproductor({ datos }: { datos: Escucha }) {
               <p className="text-sm text-stone-300">{datos.autores ?? 'Autor desconocido'}</p>
               {/* RF-11.5 Origen del audio */}
               {datos.generado_ia ? (
-                <Etiqueta tono="info">✦ Narrado con IA · voz {nombreVoz(datos.voz_narracion)}</Etiqueta>
+                <Etiqueta tono="info">✦ Narrado con IA · {nombreVoz(datos.voz_narracion)}</Etiqueta>
               ) : (
                 <Etiqueta>Narrado por {datos.voz_narracion ?? 'un narrador'}</Etiqueta>
               )}
@@ -163,7 +163,11 @@ function Reproductor({ datos }: { datos: Escucha }) {
             </div>
           </div>
 
-          {errorAudio && <Mensaje tipo="error">No se pudo cargar el audio de este libro.</Mensaje>}
+          {errorAudio && (
+            <Mensaje tipo="error">
+              No se encontró el archivo de audio de este libro. Si es de los datos de ejemplo, genera su audiolibro en la pantalla 20.
+            </Mensaje>
+          )}
 
           {/* RF-11.2 Barra de posición con tiempo transcurrido y restante */}
           <div>
@@ -191,7 +195,7 @@ function Reproductor({ datos }: { datos: Escucha }) {
               className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-400 text-2xl text-stone-900 hover:bg-amber-300"
               onClick={alternar}
             >
-              {sonando ? '❚❚' : '▶'}
+              {sonando ? '❚❚' : '▶\uFE0E'}
             </button>
             <button type="button" aria-label="Adelantar 15 segundos" className="rounded-full px-3 py-2 text-sm hover:bg-white/10" onClick={() => mover(segundo + 15)}>15 ↻</button>
           </div>
