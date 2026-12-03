@@ -9,8 +9,33 @@ type Perfil = {
   clienteId?: number;
 };
 
+type EstadoRegistro = {
+  registroPendiente: boolean;
+};
+
 export function useSesion() {
   const auth = authClient.useSession();
+
+  const estadoRegistro = useQuery({
+    queryKey: ['estado-registro', auth.data?.user.id],
+    queryFn: async (): Promise<EstadoRegistro> => {
+      const respuesta = await fetch('/api/registro/estado', {
+        credentials: 'include',
+      });
+
+      if (!respuesta.ok) {
+        throw new Error('No se pudo verificar el estado del registro');
+      }
+
+      const resultado = await respuesta.json();
+      return resultado.data;
+    },
+    enabled: !!auth.data,
+    retry: false,
+  });
+
+  const registroPendiente =
+    estadoRegistro.data?.registroPendiente === true;
 
   const perfil = useQuery({
     queryKey: ['sesion', auth.data?.user.id],
@@ -26,7 +51,9 @@ export function useSesion() {
       const resultado = await respuesta.json();
       return resultado.data;
     },
-    enabled: !!auth.data,
+    enabled:
+      !!auth.data &&
+      estadoRegistro.data?.registroPendiente === false,
     retry: false,
   });
 
@@ -36,9 +63,15 @@ export function useSesion() {
     usuarioId: perfil.data?.usuarioId,
     empleadoId: perfil.data?.empleadoId,
     clienteId: perfil.data?.clienteId,
-    cargando: auth.isPending || (!!auth.data && perfil.isPending),
+    registroPendiente,
+    cargando:
+      auth.isPending ||
+      (!!auth.data && estadoRegistro.isPending) ||
+      (!!auth.data &&
+        estadoRegistro.data?.registroPendiente === false &&
+        perfil.isPending),
     autenticado: !!auth.data && !!perfil.data,
-    error: perfil.error,
+    error: auth.error ?? estadoRegistro.error ?? perfil.error,
     cerrarSesion: authClient.signOut,
   };
 }
