@@ -2219,14 +2219,17 @@ GO
 -- >>> Funciones/fn_precio_con_descuento.sql
 /* ============================================================
    Función: dbo.fn_precio_con_descuento
-   Autor: Ángel Fabricio          Fecha: 2026-11-30
+   Autor: Ángel Fabricio          Fecha: 2026-12-02
    Descripción: Calcula el precio de venta de un libro con un descuento
                 (PORCENTAJE o MONTO_FIJO) si está activo y vigente hoy.
-                Nunca devuelve menos de 0.
+                Si el descuento tiene categoría (categoria_id), solo se
+                aplica a los libros de esa categoría. Nunca devuelve
+                menos de 0.
    Parámetros: @libro_id (id del libro), @descuento_id (opcional)
    Devuelve: DECIMAL(10,2), el precio con descuento; el precio normal si no
-             hay descuento o este no aplica; NULL si el libro no existe o
-             no tiene precio de venta
+             hay descuento o este no aplica (inactivo, fuera de vigencia o
+             de otra categoría); NULL si el libro no existe o no tiene
+             precio de venta
    ============================================================ */
 CREATE OR ALTER FUNCTION dbo.fn_precio_con_descuento (@libro_id INT, @descuento_id INT = NULL)
 RETURNS DECIMAL(10,2)
@@ -2252,7 +2255,12 @@ BEGIN
     WHERE d.id = @descuento_id
       AND d.estado = 1
       AND d.fecha_inicio <= @hoy
-      AND (d.fecha_fin IS NULL OR d.fecha_fin >= @hoy);
+      AND (d.fecha_fin IS NULL OR d.fecha_fin >= @hoy)
+      AND (d.categoria_id IS NULL
+           OR EXISTS (SELECT 1
+                      FROM dbo.librocategoria lc
+                      WHERE lc.libro_id = @libro_id
+                        AND lc.categoria_id = d.categoria_id));
 
     IF @resultado < 0
         SET @resultado = 0;
@@ -3800,17 +3808,21 @@ GO
 -- >>> Procedimientos/sp_renovar_prestamo.sql
 /* ============================================================
    Procedimiento: dbo.sp_renovar_prestamo
-   Autor: Ángel Fabricio          Fecha: 2026-11-30
+   Autor: Ángel Fabricio          Fecha: 2026-12-02
    Descripción: Renueva un préstamo abierto: suma 15 días a su fecha de
                 vencimiento actual, lo pasa a Renovado, cuenta la
-                renovación y deja el cambio en el historial.
+                renovación y deja el cambio en el historial. No se puede
+                renovar si otro cliente tiene una reserva PENDIENTE de
+                alguno de los libros del préstamo.
    Parámetros: @prestamo_id
    Devuelve: prestamo_id, fecha_vencimiento (la nueva),
              estado_prestamo_id (4 Renovado), numero_renovaciones
    Errores: 50001 El préstamo no existe, 50002 El préstamo ya fue
             devuelto y no se puede renovar, 50003 El préstamo alcanzó su
             límite de renovaciones, 50004 El préstamo está vencido y no
-            se puede renovar, 50005 El cliente tiene multas pendientes
+            se puede renovar, 50005 El cliente tiene multas pendientes,
+            50006 Otro cliente tiene una reserva pendiente de este libro
+            y no se puede renovar
    ============================================================ */
 CREATE OR ALTER PROCEDURE dbo.sp_renovar_prestamo
     @prestamo_id INT
@@ -3865,6 +3877,16 @@ BEGIN
                WHERE p.cliente_id = @cliente_id
                  AND m.estado = N'PENDIENTE')
         THROW 50005, N'El cliente tiene multas pendientes.', 1;
+
+    IF EXISTS (SELECT 1
+               FROM dbo.detalleprestamo d
+               INNER JOIN dbo.ejemplar e ON e.id = d.ejemplar_id
+               INNER JOIN dbo.reserva r ON r.libro_id = e.libro_id
+               WHERE d.prestamo_id = @prestamo_id
+                 AND r.estado = N'PENDIENTE'
+                 AND r.tipo = N'R'
+                 AND r.cliente_id <> @cliente_id)
+        THROW 50006, N'Otro cliente tiene una reserva pendiente de este libro y no se puede renovar.', 1;
 
     SET @nueva_fecha = DATEADD(DAY, @dias_renovacion, @fecha_vencimiento);
     SELECT @nombre_anterior = nombre FROM dbo.estadoprestamo WHERE id = @estado_actual;

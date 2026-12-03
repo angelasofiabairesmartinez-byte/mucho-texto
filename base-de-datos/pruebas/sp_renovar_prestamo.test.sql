@@ -3,7 +3,7 @@
    Caso 1: un préstamo nuevo de un cliente nuevo se renueva: vence 15
            días después, queda Renovado con 1 renovación y se escribe
            el historial.
-   Casos siguientes: cada error (50001 a 50005) debe lanzarse con su
+   Casos siguientes: cada error (50001 a 50006) debe lanzarse con su
            número. Todo dentro de transacciones que se revierten.
    ============================================================ */
 SET NOCOUNT ON;
@@ -14,19 +14,22 @@ DECLARE @num INT;
 DECLARE @estado_disponible INT = (SELECT id FROM dbo.estadoejemplar WHERE nombre = N'Disponible');
 DECLARE @empleado_id INT = (SELECT TOP 1 e.id FROM dbo.empleado e ORDER BY e.id);
 DECLARE @e1 INT = (SELECT TOP 1 e.id FROM dbo.ejemplar e WHERE e.estado_ejemplar_id = @estado_disponible ORDER BY e.id);
+DECLARE @libro_e1 INT = (SELECT e.libro_id FROM dbo.ejemplar e WHERE e.id = @e1);
+DECLARE @otro_cliente INT = (SELECT TOP 1 c.id FROM dbo.cliente c ORDER BY c.id);
 DECLARE @c TABLE (cliente_id INT, persona_id INT, credencial_id INT, usuario_id INT, fecha_vencimiento DATE);
 DECLARE @p TABLE (prestamo_id INT, fecha_vencimiento DATE);
 DECLARE @rp TABLE (prestamo_id INT, fecha_vencimiento DATE, estado_prestamo_id INT, numero_renovaciones INT);
 DECLARE @cliente_id INT, @prestamo_id INT;
 
-IF @empleado_id IS NULL OR @e1 IS NULL
-    THROW 51050, N'PRUEBA FALLIDA: faltan datos (empleado o ejemplar Disponible).', 1;
+IF @empleado_id IS NULL OR @e1 IS NULL OR @otro_cliente IS NULL
+    THROW 51050, N'PRUEBA FALLIDA: faltan datos (empleado, cliente o ejemplar Disponible).', 1;
 
 DECLARE @json_e1 NVARCHAR(MAX) = CONCAT(N'[', @e1, N']');
 
 -- Caso 1: debe funcionar
 BEGIN TRANSACTION;
     UPDATE dbo.tipocliente SET limite_renovaciones = 1 WHERE id = 1;
+    UPDATE dbo.reserva SET estado = N'CANCELADA' WHERE libro_id = @libro_e1 AND estado = N'PENDIENTE';
 
     INSERT INTO @c
     EXEC dbo.sp_registrar_cliente
@@ -58,10 +61,11 @@ ROLLBACK TRANSACTION;
 -- Casos de error: cada uno en su transacción con un préstamo nuevo
 DECLARE @casos TABLE (id INT IDENTITY(1,1) PRIMARY KEY, descripcion NVARCHAR(80), esperado INT);
 INSERT INTO @casos (descripcion, esperado) VALUES
-  (N'límite de renovaciones alcanzado', 50003),
-  (N'préstamo ya devuelto',             50002),
-  (N'préstamo vencido',                 50004),
-  (N'cliente con multa pendiente',      50005);
+  (N'límite de renovaciones alcanzado',                  50003),
+  (N'préstamo ya devuelto',                              50002),
+  (N'préstamo vencido',                                  50004),
+  (N'cliente con multa pendiente',                       50005),
+  (N'otro cliente con reserva pendiente del libro',      50006);
 
 DECLARE @i INT = 1;
 DECLARE @n INT = (SELECT COUNT(*) FROM @casos);
@@ -76,6 +80,7 @@ BEGIN
         DELETE FROM @c;
         DELETE FROM @p;
         UPDATE dbo.tipocliente SET limite_renovaciones = 1 WHERE id = 1;
+        UPDATE dbo.reserva SET estado = N'CANCELADA' WHERE libro_id = @libro_e1 AND estado = N'PENDIENTE';
 
         INSERT INTO @c
         EXEC dbo.sp_registrar_cliente
@@ -106,6 +111,10 @@ BEGIN
             SELECT @hoy, 10.00, N'Prueba', d.id
             FROM dbo.detalleprestamo d
             WHERE d.prestamo_id = @prestamo_id;
+        END
+        IF @i = 5
+        BEGIN
+            INSERT INTO dbo.reserva (cliente_id, libro_id) VALUES (@otro_cliente, @libro_e1);
         END
 
         BEGIN TRY
