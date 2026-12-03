@@ -38,7 +38,6 @@ type EjemplarPrueba = Omit<EjemplarMostrador, 'prestamo'> & {
   prestamo: (NonNullable<EjemplarMostrador['prestamo']> & { cliente_id: number }) | null;
 };
 
-// También los usa la pantalla 16 (api/clientes.ts): un cliente nuevo ya puede prestar aquí.
 export const clientes = new Map<number, ClientePrueba>([
   // 1: puede prestar
   [1, { cliente_id: 1, nombre: 'José Alberto Martínez', tipo_cliente: 'Estudiante', credencial: { credencial_id: 101, estado: 'ACTIVA', fecha_vencimiento: '2027-05-10' }, prestamos_activos: 1, limite_prestamos: 3, multas_pendientes: 0 }],
