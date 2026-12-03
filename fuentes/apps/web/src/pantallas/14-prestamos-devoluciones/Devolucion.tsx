@@ -150,11 +150,12 @@ export function Devolucion() {
               </Mensaje>
             )}
             {/* RF-14.8 Reserva en espera */}
-            {registrar.data.reservados.length > 0 && (
+            {(registrar.data.reservados?.length ?? 0) > 0 && (
               <Mensaje tipo="info">
-                <strong>Aparta estos libros:</strong> {registrar.data.reservados.map(titulo).join(', ')}. Alguien los reservó y quedan
-                guardados para esa persona.
-              </Mensaje>
+              <strong>Aparta estos libros:</strong>{' '}
+              {registrar.data.reservados!.map(titulo).join(', ')}. Alguien los reservó y quedan
+                 guardados para esa persona.
+             </Mensaje>
             )}
           </>
         )}

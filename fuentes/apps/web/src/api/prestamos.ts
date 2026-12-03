@@ -33,12 +33,12 @@ const diasEntre = (desde: string, hasta: string) =>
   Math.round((new Date(`${hasta}T12:00:00`).getTime() - new Date(`${desde}T12:00:00`).getTime()) / 86_400_000);
 
 // ---------- Datos de prueba (cambian mientras usas la pantalla) ----------
-type ClientePrueba = Omit<ClienteMostrador, 'puede_prestar' | 'motivo_bloqueo'>;
+export type ClientePrueba = Omit<ClienteMostrador, 'puede_prestar' | 'motivo_bloqueo'>;
 type EjemplarPrueba = Omit<EjemplarMostrador, 'prestamo'> & {
   prestamo: (NonNullable<EjemplarMostrador['prestamo']> & { cliente_id: number }) | null;
 };
 
-const clientes = new Map<number, ClientePrueba>([
+export const clientes = new Map<number, ClientePrueba>([
   // 1: puede prestar
   [1, { cliente_id: 1, nombre: 'José Alberto Martínez', tipo_cliente: 'Estudiante', credencial: { credencial_id: 101, estado: 'ACTIVA', fecha_vencimiento: '2027-05-10' }, prestamos_activos: 1, limite_prestamos: 3, multas_pendientes: 0 }],
   // 2: bloqueado por multas

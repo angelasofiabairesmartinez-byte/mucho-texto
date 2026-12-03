@@ -11,9 +11,17 @@ declare global {
   namespace Express {
     interface Request {
       usuario?: UsuarioSesion;
+      identidad?: IdentidadSesion;
     }
   }
 }
+
+export type IdentidadSesion = {
+  authUserId: string;
+  nombre: string;
+  correo: string;
+  correoVerificado: boolean;
+};
 
 export function requiereRol(..._roles: string[]): RequestHandler {
   return async (req, _res, next) => {
@@ -37,6 +45,33 @@ export function requiereRol(..._roles: string[]): RequestHandler {
         empleadoId: u.persona.empleado?.id,
         clienteId: u.persona.cliente?.id,
       };
+      next();
+    } catch (e) {
+      next(e);
+    }
+  };
+}
+
+export function requiereSesion(): RequestHandler {
+  return async (req, _res, next) => {
+    try {
+      const sesion = await auth.api.getSession({
+        headers: fromNodeHeaders(req.headers),
+      });
+
+      if (!sesion) {
+        return next(
+          new ErrorApp(401, 'SIN_SESION', 'Inicia sesión para continuar'),
+        );
+      }
+
+      req.identidad = {
+        authUserId: sesion.user.id,
+        nombre: sesion.user.name,
+        correo: sesion.user.email,
+        correoVerificado: sesion.user.emailVerified,
+      };
+
       next();
     } catch (e) {
       next(e);

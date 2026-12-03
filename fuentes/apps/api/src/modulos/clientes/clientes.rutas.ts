@@ -2,8 +2,10 @@
 import { Router } from 'express';
 import { documentar } from '../../compartido/docs.js';
 import { ErrorApp } from '../../compartido/errores.js';
-import { requiereRol } from '../../compartido/rol.js';
+import { requiereRol, requiereSesion } from '../../compartido/rol.js';
 import {
+  completarRegistroCliente,
+  crearReserva,
   obtenerHistorialCliente,
   obtenerBibliotecaDigital,
   obtenerCatalogoDigital,
@@ -21,6 +23,7 @@ import {
 } from './clientes.servicio.js';
 
 import {
+  CompletarRegistroCliente,
   CredencialClienteInactiva as EsquemaCredencialClienteInactiva,
   CredencialEmpleado as EsquemaCredencialEmpleado,
   EsquemaPrestamoVigente,
@@ -35,9 +38,61 @@ import {
   EsquemaInventarioSucursal,
   EsquemaLimitePrestamosCliente,
   EsquemaReservaPendienteCliente,
+  CrearReserva,
+  EsquemaReservaCreada,
 } from '@muchotexto/shared';
 
 export const rutasClientes = Router();
+
+// POST /api/registro/cliente
+// Completar el registro de un usuario autenticado con Google.
+
+documentar({
+  metodo: 'post',
+  ruta: '/api/registro/cliente',
+  modulo: 'Clientes',
+  resumen: 'Completar el registro de un cliente autenticado con Google',
+  cuerpo: CompletarRegistroCliente,
+  codigoExito: 201,
+});
+
+rutasClientes.post(
+  '/registro/cliente',
+  requiereSesion(),
+  async (req, res) => {
+    const identidad = req.identidad;
+
+    if (!identidad) {
+      throw new ErrorApp(
+        401,
+        'SIN_SESION',
+        'Inicia sesión para continuar',
+      );
+    }
+
+    if (!identidad.correoVerificado) {
+      throw new ErrorApp(
+        403,
+        'IDENTIDAD_NO_VERIFICADA',
+        'La cuenta de Google debe tener un correo verificado',
+      );
+    }
+
+    const datos = CompletarRegistroCliente.parse(req.body);
+
+    const resultado = await completarRegistroCliente(
+      identidad.authUserId,
+      identidad.nombre,
+      identidad.correo,
+      datos,
+    );
+
+    res.status(201).json({
+      ok: true,
+      data: resultado,
+    });
+  },
+);
 
 // GET: préstamos vigentes
 documentar({
@@ -399,6 +454,43 @@ rutasClientes.get(
     res.json({
       ok: true,
       data: await obtenerCredencialesEmpleados(),
+    });
+  },
+);
+
+
+// POST /api/mi-cuenta/reservas
+// Crear una reserva para el cliente autenticado.
+
+documentar({
+  metodo: 'post',
+  ruta: '/api/mi-cuenta/reservas',
+  modulo: 'Clientes',
+  resumen: 'Crear una reserva de un libro para el cliente autenticado',
+  cuerpo: CrearReserva,
+  respuesta: EsquemaReservaCreada,
+  codigoExito: 201,
+});
+
+rutasClientes.post(
+  '/mi-cuenta/reservas',
+  requiereRol(),
+  async (req, res) => {
+    const clienteId = req.usuario?.clienteId;
+
+    if (!clienteId) {
+      throw new ErrorApp(
+        403,
+        'SIN_PERFIL_CLIENTE',
+        'La cuenta no tiene un perfil de cliente',
+      );
+    }
+
+    const datos = CrearReserva.parse(req.body);
+
+    res.status(201).json({
+      ok: true,
+      data: await crearReserva(clienteId, datos.libroId),
     });
   },
 );
