@@ -12,6 +12,7 @@
     "db:usuarios-prueba": "tsx --env-file-if-exists=../../../.env src/scripts/sembrar-usuarios.ts"
   },
   "dependencies": {
+    "@breezystack/lamejs": "1.2.7",
     "@muchotexto/shared": "workspace:*",
     "@prisma/adapter-mssql": "7.10.1",
     "@prisma/client": "7.10.1",

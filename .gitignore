@@ -13,3 +13,5 @@ Thumbs.db
 fuentes/apps/api/src/generated/
 *.pdf
 *.tsbuildinfo
+# Archivos generados por la app (audiolibros, subidas)
+almacen/
