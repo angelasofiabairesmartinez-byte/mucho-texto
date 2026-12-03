@@ -16,7 +16,8 @@ export async function registrarPrestamo(
     EXEC dbo.sp_registrar_prestamo
       @cliente_id = ${d.clienteId},
       @empleado_id = ${empleadoId},
-      @ejemplares = ${JSON.stringify(d.ejemplares)}
+      @ejemplares = ${JSON.stringify(d.ejemplares)},
+      @observacion = ${d.observacion ?? null}
   `;
 
   const fila = filas[0];
