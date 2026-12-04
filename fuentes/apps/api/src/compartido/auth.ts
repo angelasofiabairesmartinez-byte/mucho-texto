@@ -38,15 +38,16 @@ export const auth = betterAuth({
   account: { modelName: 'auth_account' },
   verification: { modelName: 'auth_verification' },
 
-  databaseHooks: {
-    session: {
-      create: {
-        after: async (session, context) => {
-          if (!context) return;
+databaseHooks: {
+  session: {
+    create: {
+      after: async (session, context) => {
+        if (!context) return;
 
-         const usuario = (await context.context.internalAdapter.findUserById(
-  session.userId,
-)) as { usuarioId?: unknown } | null;
+        try {
+          const usuario = (await context.context.internalAdapter.findUserById(
+            session.userId,
+          )) as { usuarioId?: unknown } | null;
 
           await registrarAuditoria({
             usuarioId:
@@ -58,15 +59,19 @@ export const auth = betterAuth({
             registroId: session.id,
             detalle: 'Inicio de sesión',
           });
-        },
+        } catch (error) {
+          console.error('Error al registrar auditoría de LOGIN:', error);
+        }
       },
-      delete: {
-        after: async (session, context) => {
-          if (!context || context.path !== '/sign-out') return;
+    },
+    delete: {
+      after: async (session, context) => {
+        if (!context || context.path !== '/sign-out') return;
 
-         const usuario = (await context.context.internalAdapter.findUserById(
-  session.userId,
-)) as { usuarioId?: unknown } | null;
+        try {
+          const usuario = (await context.context.internalAdapter.findUserById(
+            session.userId,
+          )) as { usuarioId?: unknown } | null;
 
           await registrarAuditoria({
             usuarioId:
@@ -78,9 +83,11 @@ export const auth = betterAuth({
             registroId: session.id,
             detalle: 'Cierre de sesión',
           });
-        },
+        } catch (error) {
+          console.error('Error al registrar auditoría de LOGOUT:', error);
+        }
       },
     },
   },
-
+},
 });
