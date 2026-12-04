@@ -85,4 +85,10 @@ export const auth = betterAuth({
     },
   },
 
+    },
+  },
+
+  session: { modelName: 'auth_session' },
+  account: { modelName: 'auth_account' },
+  verification: { modelName: 'auth_verification' },
 });

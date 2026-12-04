@@ -1,13 +1,16 @@
 /* ============================================================
    Función: dbo.fn_precio_con_descuento
-   Autor: Ángel Fabricio          Fecha: 2026-11-30
+   Autor: Ángel Fabricio          Fecha: 2026-12-02
    Descripción: Calcula el precio de venta de un libro con un descuento
                 (PORCENTAJE o MONTO_FIJO) si está activo y vigente hoy.
-                Nunca devuelve menos de 0.
+                Si el descuento tiene categoría (categoria_id), solo se
+                aplica a los libros de esa categoría. Nunca devuelve
+                menos de 0.
    Parámetros: @libro_id (id del libro), @descuento_id (opcional)
    Devuelve: DECIMAL(10,2), el precio con descuento; el precio normal si no
-             hay descuento o este no aplica; NULL si el libro no existe o
-             no tiene precio de venta
+             hay descuento o este no aplica (inactivo, fuera de vigencia o
+             de otra categoría); NULL si el libro no existe o no tiene
+             precio de venta
    ============================================================ */
 CREATE OR ALTER FUNCTION dbo.fn_precio_con_descuento (@libro_id INT, @descuento_id INT = NULL)
 RETURNS DECIMAL(10,2)
@@ -33,7 +36,12 @@ BEGIN
     WHERE d.id = @descuento_id
       AND d.estado = 1
       AND d.fecha_inicio <= @hoy
-      AND (d.fecha_fin IS NULL OR d.fecha_fin >= @hoy);
+      AND (d.fecha_fin IS NULL OR d.fecha_fin >= @hoy)
+      AND (d.categoria_id IS NULL
+           OR EXISTS (SELECT 1
+                      FROM dbo.librocategoria lc
+                      WHERE lc.libro_id = @libro_id
+                        AND lc.categoria_id = d.categoria_id));
 
     IF @resultado < 0
         SET @resultado = 0;

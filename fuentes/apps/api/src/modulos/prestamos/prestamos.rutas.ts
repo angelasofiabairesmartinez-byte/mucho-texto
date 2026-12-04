@@ -13,6 +13,9 @@ import {
   registrarDevolucion,
   renovarPrestamo,
 } from './prestamos.servicio.js';
+} from '@muchotexto/shared';
+
+import { registrarPrestamo, registrarDevolucion } from './prestamos.servicio.js';
 import { documentar } from '../../compartido/docs.js';
 import { requiereRol } from '../../compartido/rol.js';
 import { ErrorApp } from '../../compartido/errores.js';
@@ -94,5 +97,12 @@ rutasPrestamos.post(
     const resultado = await renovarPrestamo(parametros);
 
     res.status(200).json({ ok: true, data: resultado });
+  }
+);
+
+    const datos = RegistrarDevolucion.parse(req.body);
+    const resultado = await registrarDevolucion(datos, empleadoId);
+
+    res.status(201).json({ ok: true, data: resultado });
   }
 );

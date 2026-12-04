@@ -11,9 +11,14 @@
     "build": "pnpm -r build",
     "tipos": "pnpm --filter @muchotexto/shared build && pnpm -r tipos",
     "db:script": "node scripts/generar-script-completo.mjs",
+    "db:faker": "tsx scripts/generar-dml.ts",
     "db:check": "node scripts/generar-script-completo.mjs --check",
     "db:reiniciar": "docker compose run --rm db-init",
     "db:pruebas": "docker compose run --rm -e PRUEBAS=1 db-init",
     "verificar": "pnpm db:check && pnpm tipos && pnpm build"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "^10.6.0",
+    "tsx": "^4.23.15"
   }
 }

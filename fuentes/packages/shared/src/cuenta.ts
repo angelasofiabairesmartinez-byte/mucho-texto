@@ -187,7 +187,14 @@ export type MiBiblioteca = {
     porcentaje: number;
     fecha_ultima_lectura: string | null;
   }[];
-  disponibles: { libro_id: number; titulo: string; autores: string | null; tiene_texto: boolean; tiene_audio: boolean }[];
+  // Libros con eBook o audiolibro que el cliente todavía no ha abierto (los más nuevos primero).
+  disponibles: {
+    libro_id: number;
+    titulo: string;
+    autores: string | null;
+    recurso_texto_id: number | null;
+    recurso_audio_id: number | null;
+  }[];
   notas: { subrayados: number; notas: number; libros: number };
 };
 
