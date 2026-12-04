@@ -10,9 +10,9 @@ import { NuevaCompra } from './NuevaCompra';
 import { Proveedores } from './Proveedores';
 
 const pestanas = [
-  { id: 'compra', texto: 'Nueva compra' },
-  { id: 'recientes', texto: 'Compras recientes' },
-  { id: 'proveedores', texto: 'Proveedores' },
+  { id: 'compra', texto: 'Nueva compra', corto: 'Comprar' },
+  { id: 'recientes', texto: 'Compras recientes', corto: 'Recientes' },
+  { id: 'proveedores', texto: 'Proveedores', corto: 'Proveedores' },
 ] as const;
 type Pestana = (typeof pestanas)[number]['id'];
 
@@ -33,7 +33,7 @@ export function ComprasProveedores() {
           <h1 className="text-xl font-semibold">Compras y proveedores</h1>
           <p className="text-sm text-stone-500">{opciones.data.sucursal.nombre}</p>
         </div>
-        <div role="tablist" aria-label="Sección" className="inline-flex max-w-full overflow-x-auto rounded-md border border-stone-300 bg-white p-1">
+        <div role="tablist" aria-label="Sección" className="flex w-full rounded-md border border-stone-300 bg-white p-1 sm:inline-flex sm:w-auto">
           {pestanas.map((p) => (
             <button
               key={p.id}
@@ -41,9 +41,11 @@ export function ComprasProveedores() {
               role="tab"
               aria-selected={activa === p.id}
               onClick={() => setActiva(p.id)}
-              className={`whitespace-nowrap rounded px-4 py-1.5 text-sm ${activa === p.id ? 'bg-stone-900 text-white' : 'text-stone-700'}`}
+              className={`whitespace-nowrap rounded px-3 py-1.5 sm:px-4 text-sm ${activa === p.id ? 'bg-stone-900 text-white' : 'text-stone-700'}`}
             >
-              {p.texto}
+              {/* En el teléfono va el nombre corto para que quepan las tres */}
+              <span className="sm:hidden">{p.corto}</span>
+              <span className="hidden sm:inline">{p.texto}</span>
             </button>
           ))}
         </div>

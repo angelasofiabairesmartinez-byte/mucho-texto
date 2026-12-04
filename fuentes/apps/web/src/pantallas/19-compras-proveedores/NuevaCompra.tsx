@@ -16,6 +16,8 @@ type Props = {
 };
 
 const selector = 'w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm';
+// Columnas: cantidad, costo, subtotal y quitar (en pantallas grandes, el título va primero)
+const columnas = 'grid grid-cols-[4.5rem_6.5rem_minmax(0,1fr)_1.5rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_5rem_7rem_7rem_1.5rem]';
 const numeroCorto = 'w-full rounded-md border border-stone-300 bg-white px-2 py-1.5 text-right text-sm';
 const aNumero = (v: string) => (v.trim() === '' ? NaN : Number(v));
 const subtotal = (l: Linea) => {
@@ -81,7 +83,7 @@ export function NuevaCompra({ opciones, proveedorInicial, alRegistrar }: Props) 
   const sucursal = opciones.sucursales.find((s) => s.id === sucursalId)?.nombre;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start">
       <div className="space-y-4">
         <Tarjeta titulo="Datos de la compra">
           <div className="space-y-3">
@@ -151,39 +153,30 @@ export function NuevaCompra({ opciones, proveedorInicial, alRegistrar }: Props) 
           {lineas.length === 0 ? (
             <p className="text-sm text-stone-500">Busca un libro a la izquierda y tócalo para agregarlo. El costo se llena con el de la última compra.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[30rem] text-sm">
-                <thead className="text-left text-xs text-stone-500">
-                  <tr>
-                    <th className="pb-2 font-medium">Libro</th>
-                    <th className="w-20 pb-2 text-right font-medium">Cantidad</th>
-                    <th className="w-28 pb-2 text-right font-medium">Costo unitario</th>
-                    <th className="w-28 pb-2 text-right font-medium">Subtotal</th>
-                    <th className="w-8" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100">
-                  {lineas.map((l) => (
-                    <tr key={l.libro_id}>
-                      <td className="py-2 pr-2">
-                        <p className="font-medium">{l.titulo}</p>
-                        <p className="text-xs text-stone-500">#{l.libro_id}</p>
-                      </td>
-                      <td className="py-2 pl-2">
-                        <input aria-label={`Cantidad de ${l.titulo}`} type="number" min={1} step={1} inputMode="numeric" className={numeroCorto} value={l.cantidad} onChange={(e) => cambiar(l.libro_id, { cantidad: e.target.value })} />
-                      </td>
-                      <td className="py-2 pl-2">
-                        <input aria-label={`Costo de ${l.titulo}`} type="number" min={0.01} step={0.01} inputMode="decimal" className={numeroCorto} value={l.costo} onChange={(e) => cambiar(l.libro_id, { costo: e.target.value })} placeholder="0.00" />
-                      </td>
-                      <td className="py-2 pl-2 text-right">{dinero(subtotal(l))}</td>
-                      <td className="py-2 pl-2 text-right">
-                        <button type="button" aria-label={`Quitar ${l.titulo}`} className="text-stone-400 hover:text-red-700" onClick={() => setLineas((ls) => ls.filter((x) => x.libro_id !== l.libro_id))}>✕</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <>
+              {/* En el teléfono cada libro ocupa dos renglones: el título arriba y los números abajo */}
+              <div className={`${columnas} hidden pb-2 text-xs font-medium text-stone-500 sm:grid`}>
+                <span>Libro</span>
+                <span className="text-right">Cantidad</span>
+                <span className="text-right">Costo unitario</span>
+                <span className="text-right">Subtotal</span>
+                <span />
+              </div>
+              <ul className="divide-y divide-stone-100">
+                {lineas.map((l) => (
+                  <li key={l.libro_id} className={`${columnas} py-2`}>
+                    <div className="col-span-4 min-w-0 sm:col-span-1">
+                      <p className="font-medium">{l.titulo}</p>
+                      <p className="text-xs text-stone-500">#{l.libro_id}</p>
+                    </div>
+                    <input aria-label={`Cantidad de ${l.titulo}`} type="number" min={1} step={1} inputMode="numeric" className={numeroCorto} value={l.cantidad} onChange={(e) => cambiar(l.libro_id, { cantidad: e.target.value })} />
+                    <input aria-label={`Costo de ${l.titulo}`} type="number" min={0.01} step={0.01} inputMode="decimal" className={numeroCorto} value={l.costo} onChange={(e) => cambiar(l.libro_id, { costo: e.target.value })} placeholder="0.00" />
+                    <span className="text-right text-sm">{dinero(subtotal(l))}</span>
+                    <button type="button" aria-label={`Quitar ${l.titulo}`} className="text-right text-stone-400 hover:text-red-700" onClick={() => setLineas((ls) => ls.filter((x) => x.libro_id !== l.libro_id))}>✕</button>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
 
           <div className="mt-4 space-y-3 border-t border-stone-200 pt-3">

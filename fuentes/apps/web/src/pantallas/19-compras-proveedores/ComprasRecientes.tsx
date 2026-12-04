@@ -24,7 +24,7 @@ export function ComprasRecientes({ abrirCompra }: { abrirCompra?: number }) {
   }, [elegida]);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
       <div className="space-y-4">
         <Tarjeta titulo="Buscar compras">
           <div className="grid gap-2 sm:grid-cols-2">
@@ -86,8 +86,8 @@ export function ComprasRecientes({ abrirCompra }: { abrirCompra?: number }) {
               <div><dt className="text-stone-500">Factura</dt><dd>{detalle.data.numero_factura ?? '—'}</dd></div>
               <div><dt className="text-stone-500">Registró</dt><dd>{detalle.data.empleado}</dd></div>
             </dl>
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[26rem] text-sm">
+            <div className="mt-4">
+              <table className="w-full text-sm">
                 <thead className="text-left text-xs text-stone-500">
                   <tr>
                     <th className="pb-2 font-medium">Libro</th>
