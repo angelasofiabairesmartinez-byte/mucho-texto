@@ -11,6 +11,7 @@ import {
   obtenerCatalogoDigital,
   obtenerPrestamosRetrasados,
   obtenerPrestamosVigentes,
+  cancelarReserva,
   obtenerMultasPendientes,
   obtenerReservasPendientes,
   obtenerFacturas,
@@ -19,6 +20,7 @@ import {
   obtenerListaDeseos,
   obtenerCredencialesClientesInactivas,
   obtenerCredencialesEmpleados,
+  registrarPagoMulta,
   obtenerVentasPorCanal,
 } from './clientes.servicio.js';
 
@@ -31,8 +33,13 @@ import {
   EsquemaMovimientoHistorial,
   EsquemaRecursoBibliotecaDigital,
   EsquemaLibroCatalogoDigital,
+  EsquemaReservaCancelada,
   EsquemaLibroListaDeseos,
   EsquemaVentaPorCanal,
+  ParametroPagoMulta,
+  RegistrarPagoMulta,
+  EsquemaPagoMultaRegistrado,
+  ParametroReserva,
   EsquemaMultasPendientesCliente,
   EsquemaFactura,
   EsquemaInventarioSucursal,
@@ -341,6 +348,41 @@ rutasClientes.get(
   },
 );
 
+// POST: registrar un pago de multa del cliente autenticado
+documentar({
+  metodo: 'post',
+  ruta: '/api/mi-cuenta/multas/:multaId/pagos',
+  params: ParametroPagoMulta,
+  modulo: 'Clientes',
+  resumen: 'Registrar un pago total o parcial de una multa del cliente autenticado',
+  cuerpo: RegistrarPagoMulta,
+  respuesta: EsquemaPagoMultaRegistrado,
+});
+
+rutasClientes.post(
+  '/mi-cuenta/multas/:multaId/pagos',
+  requiereRol(),
+  async (req, res) => {
+    const clienteId = req.usuario?.clienteId;
+
+    if (!clienteId) {
+      throw new ErrorApp(
+        403,
+        'SIN_PERFIL_CLIENTE',
+        'La cuenta no tiene un perfil de cliente',
+      );
+    }
+
+    const parametros = ParametroPagoMulta.parse(req.params);
+    const datos = RegistrarPagoMulta.parse(req.body);
+
+    res.json({
+      ok: true,
+      data: await registrarPagoMulta(clienteId, parametros, datos),
+    });
+  },
+);
+
 documentar({
   metodo: 'get',
   ruta: '/api/reportes/inventario-sucursales',
@@ -491,6 +533,49 @@ rutasClientes.post(
     res.status(201).json({
       ok: true,
       data: await crearReserva(clienteId, datos.libroId),
+    });
+  },
+);
+
+// DELETE /api/mi-cuenta/reservas/:reservaId
+// Cancelar una reserva pendiente del cliente autenticado.
+
+documentar({
+  metodo: 'delete',
+  ruta: '/api/mi-cuenta/reservas/:reservaId',
+  params: ParametroReserva,
+  modulo: 'Clientes',
+  resumen: 'Cancelar una reserva pendiente del cliente autenticado',
+  respuesta: EsquemaReservaCancelada,
+});
+
+rutasClientes.delete(
+  '/mi-cuenta/reservas/:reservaId',
+  requiereRol(),
+  async (req, res) => {
+    const clienteId = req.usuario?.clienteId;
+
+    if (!clienteId) {
+      throw new ErrorApp(
+        403,
+        'SIN_PERFIL_CLIENTE',
+        'La cuenta no tiene un perfil de cliente',
+      );
+    }
+
+    const { reservaId } = ParametroReserva.parse(req.params);
+
+    if (!Number.isInteger(reservaId) || reservaId <= 0) {
+      throw new ErrorApp(
+        400,
+        'RESERVA_ID_INVALIDO',
+        'El identificador de la reserva debe ser un entero positivo',
+      );
+    }
+
+    res.json({
+      ok: true,
+      data: await cancelarReserva(clienteId, reservaId),
     });
   },
 );

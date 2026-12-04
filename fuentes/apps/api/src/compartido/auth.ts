@@ -2,6 +2,7 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { prisma } from './db.js';
+import { registrarAuditoria } from './auditoria.js';
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
@@ -36,4 +37,52 @@ export const auth = betterAuth({
   session: { modelName: 'auth_session' },
   account: { modelName: 'auth_account' },
   verification: { modelName: 'auth_verification' },
+
+  databaseHooks: {
+    session: {
+      create: {
+        after: async (session, context) => {
+          if (!context) return;
+
+          const usuario = await context.context.internalAdapter
+  .findUserById(session.userId) as
+  | ({ usuarioId?: unknown } & Record<string, unknown>)
+  | null;
+
+          await registrarAuditoria({
+            usuarioId:
+              typeof usuario?.usuarioId === 'number'
+                ? usuario.usuarioId
+                : null,
+            accion: 'LOGIN',
+            tablaAfectada: 'auth_session',
+            registroId: session.id,
+            detalle: 'Inicio de sesión',
+          });
+        },
+      },
+      delete: {
+        after: async (session, context) => {
+          if (!context || context.path !== '/sign-out') return;
+
+          const usuario = await context.context.internalAdapter
+  .findUserById(session.userId) as
+  | ({ usuarioId?: unknown } & Record<string, unknown>)
+  | null;
+
+          await registrarAuditoria({
+            usuarioId:
+              typeof usuario?.usuarioId === 'number'
+                ? usuario.usuarioId
+                : null,
+            accion: 'LOGOUT',
+            tablaAfectada: 'auth_session',
+            registroId: session.id,
+            detalle: 'Cierre de sesión',
+          });
+        },
+      },
+    },
+  },
+
 });
