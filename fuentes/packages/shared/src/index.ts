@@ -8,3 +8,4 @@ export * from './ventas.js';
 export * from './inicio-empleado.js';
 export * from './clientes-mostrador.js';
 export * from './caja.js';
+export * from './audiolibros.js';

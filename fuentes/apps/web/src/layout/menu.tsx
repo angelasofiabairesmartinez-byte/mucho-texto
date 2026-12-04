@@ -7,10 +7,12 @@ import { MisReservas } from '../pantallas/06-mis-reservas/Pantalla';
 import { Perfil } from '../pantallas/08-perfil/Pantalla';
 import { MiBiblioteca } from '../pantallas/09-mi-biblioteca/Pantalla';
 import { Lector } from '../pantallas/10-lector/Pantalla';
+import { Audiolibro } from '../pantallas/11-audiolibro/Pantalla';
 import { InicioEmpleado } from '../pantallas/13-inicio-empleado/Pantalla';
 import { PrestamosDevoluciones } from '../pantallas/14-prestamos-devoluciones/Pantalla';
 import { Caja } from '../pantallas/15-caja/Pantalla';
 import { ClientesCredenciales } from '../pantallas/16-clientes-credenciales/Pantalla';
+import { BibliotecaDigital } from '../pantallas/20-biblioteca-digital/Pantalla';
 
 // ============================================================
 // Las 22 pantallas del documento de mockups.
@@ -41,7 +43,7 @@ export const menu: ItemMenu[] = [
   { numero: '08', etiqueta: 'Perfil y credencial QR', ruta: '/perfil', roles: ['Cliente'], bloque: 3, grupo: 'Cliente', componente: Perfil },
   { numero: '09', etiqueta: 'Mi biblioteca digital', ruta: '/mi-biblioteca', roles: ['Cliente'], bloque: 3, grupo: 'Cliente', componente: MiBiblioteca },
   { numero: '10', etiqueta: 'Lector', ruta: '/leer/:recursoId', roles: ['Cliente'], bloque: 3, grupo: 'Cliente', componente: Lector },
-  { numero: '11', etiqueta: 'Audiolibro', ruta: '/escuchar/:recursoId', roles: ['Cliente'], bloque: 3, grupo: 'Cliente' },
+  { numero: '11', etiqueta: 'Audiolibro', ruta: '/escuchar/:recursoId', roles: ['Cliente'], bloque: 3, grupo: 'Cliente', componente: Audiolibro },
   { numero: '12', etiqueta: 'Lista de deseos', ruta: '/deseos', roles: ['Cliente'], bloque: 4, grupo: 'Cliente' },
   { numero: '13', etiqueta: 'Inicio del empleado', ruta: '/empleado', roles: EMPLEADO, bloque: 4, grupo: 'Empleado', componente: InicioEmpleado },
   { numero: '14', etiqueta: 'Préstamos y devoluciones', ruta: '/empleado/prestamos', roles: ['Bibliotecario', 'Operador de préstamos'], bloque: 4, grupo: 'Empleado', componente: PrestamosDevoluciones },
@@ -50,7 +52,7 @@ export const menu: ItemMenu[] = [
   { numero: '17', etiqueta: 'Catálogo e inventario', ruta: '/empleado/inventario', roles: ['Inventario', 'Bibliotecario'], bloque: 4, grupo: 'Empleado' },
   { numero: '18', etiqueta: 'Panel de reportes', ruta: '/admin', roles: ADMIN, bloque: 4, grupo: 'Administración' },
   { numero: '19', etiqueta: 'Compras y proveedores', ruta: '/admin/compras', roles: [...ADMIN, 'Compras'], bloque: 4, grupo: 'Administración' },
-  { numero: '20', etiqueta: 'Biblioteca digital', ruta: '/admin/digital', roles: ['Administrador'], bloque: 3, grupo: 'Administración' },
+  { numero: '20', etiqueta: 'Biblioteca digital', ruta: '/admin/digital', roles: ['Administrador'], bloque: 3, grupo: 'Administración', componente: BibliotecaDigital },
   { numero: '21', etiqueta: 'Usuarios y bitácora', ruta: '/admin/usuarios', roles: ['Administrador'], bloque: 4, grupo: 'Administración' },
   { numero: '22', etiqueta: 'Ajustes', ruta: '/admin/ajustes', roles: ['Administrador'], bloque: 4, grupo: 'Administración' },
 ];
