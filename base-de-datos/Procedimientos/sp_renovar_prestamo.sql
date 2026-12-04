@@ -1,16 +1,20 @@
 /* ============================================================
    Procedimiento: dbo.sp_renovar_prestamo
-   Autor: Ángel Fabricio          Fecha: 2026-11-30
+   Autor: Ángel Fabricio          Fecha: 2026-12-02
    Descripción: Renueva un préstamo abierto: suma 15 días a su fecha de
                 vencimiento actual, lo pasa a Renovado, cuenta la
-                renovación y deja el cambio en el historial.
+                renovación y deja el cambio en el historial. No se puede
+                renovar si otro cliente tiene una reserva PENDIENTE de
+                alguno de los libros del préstamo.
    Parámetros: @prestamo_id
    Devuelve: prestamo_id, fecha_vencimiento (la nueva),
              estado_prestamo_id (4 Renovado), numero_renovaciones
    Errores: 50001 El préstamo no existe, 50002 El préstamo ya fue
             devuelto y no se puede renovar, 50003 El préstamo alcanzó su
             límite de renovaciones, 50004 El préstamo está vencido y no
-            se puede renovar, 50005 El cliente tiene multas pendientes
+            se puede renovar, 50005 El cliente tiene multas pendientes,
+            50006 Otro cliente tiene una reserva pendiente de este libro
+            y no se puede renovar
    ============================================================ */
 CREATE OR ALTER PROCEDURE dbo.sp_renovar_prestamo
     @prestamo_id INT
@@ -65,6 +69,16 @@ BEGIN
                WHERE p.cliente_id = @cliente_id
                  AND m.estado = N'PENDIENTE')
         THROW 50005, N'El cliente tiene multas pendientes.', 1;
+
+    IF EXISTS (SELECT 1
+               FROM dbo.detalleprestamo d
+               INNER JOIN dbo.ejemplar e ON e.id = d.ejemplar_id
+               INNER JOIN dbo.reserva r ON r.libro_id = e.libro_id
+               WHERE d.prestamo_id = @prestamo_id
+                 AND r.estado = N'PENDIENTE'
+                 AND r.tipo = N'R'
+                 AND r.cliente_id <> @cliente_id)
+        THROW 50006, N'Otro cliente tiene una reserva pendiente de este libro y no se puede renovar.', 1;
 
     SET @nueva_fecha = DATEADD(DAY, @dias_renovacion, @fecha_vencimiento);
     SELECT @nombre_anterior = nombre FROM dbo.estadoprestamo WHERE id = @estado_actual;
