@@ -12,6 +12,7 @@ import { InicioEmpleado } from '../pantallas/13-inicio-empleado/Pantalla';
 import { PrestamosDevoluciones } from '../pantallas/14-prestamos-devoluciones/Pantalla';
 import { Caja } from '../pantallas/15-caja/Pantalla';
 import { CatalogoInventario } from '../pantallas/17-catalogo-inventario/Pantalla';
+import { ComprasProveedores } from '../pantallas/19-compras-proveedores/Pantalla';
 import { ClientesCredenciales } from '../pantallas/16-clientes-credenciales/Pantalla';
 import { BibliotecaDigital } from '../pantallas/20-biblioteca-digital/Pantalla';
 
@@ -52,7 +53,7 @@ export const menu: ItemMenu[] = [
   { numero: '16', etiqueta: 'Clientes y credenciales', ruta: '/empleado/clientes', roles: ['Bibliotecario', 'Atención al cliente'], bloque: 4, grupo: 'Empleado', componente: ClientesCredenciales },
   { numero: '17', etiqueta: 'Catálogo e inventario', ruta: '/empleado/inventario', roles: ['Inventario', 'Bibliotecario'], bloque: 4, grupo: 'Empleado', componente: CatalogoInventario },
   { numero: '18', etiqueta: 'Panel de reportes', ruta: '/admin', roles: ADMIN, bloque: 4, grupo: 'Administración' },
-  { numero: '19', etiqueta: 'Compras y proveedores', ruta: '/admin/compras', roles: [...ADMIN, 'Compras'], bloque: 4, grupo: 'Administración' },
+  { numero: '19', etiqueta: 'Compras y proveedores', ruta: '/admin/compras', roles: [...ADMIN, 'Compras'], bloque: 4, grupo: 'Administración', componente: ComprasProveedores },
   { numero: '20', etiqueta: 'Biblioteca digital', ruta: '/admin/digital', roles: ['Administrador'], bloque: 3, grupo: 'Administración', componente: BibliotecaDigital },
   { numero: '21', etiqueta: 'Usuarios y bitácora', ruta: '/admin/usuarios', roles: ['Administrador'], bloque: 4, grupo: 'Administración' },
   { numero: '22', etiqueta: 'Ajustes', ruta: '/admin/ajustes', roles: ['Administrador'], bloque: 4, grupo: 'Administración' },
