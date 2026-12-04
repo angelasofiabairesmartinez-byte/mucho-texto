@@ -11,7 +11,7 @@ import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
 import { Portada } from '../../ui/Portada';
 import { Tarjeta } from '../../ui/Tarjeta';
-import { dinero, fecha } from '../../ui/formato';
+import { dia, dinero } from '../../ui/formato';
 
 export function ListaDeseos() {
   const deseos = useDeseos();
@@ -99,7 +99,7 @@ export function ListaDeseos() {
                       onChange={(e) => aviso.mutate({ libroId: l.libro_id, avisar: e.target.checked })}
                     />
                   </label>
-                  <p className="text-xs text-stone-500">Guardado el {fecha(l.fecha_agregado)}</p>
+                  <p className="text-xs text-stone-500">Guardado el {dia(l.fecha_agregado)}</p>
                 </div>
 
                 <div className="mt-3 flex items-center justify-between gap-2">

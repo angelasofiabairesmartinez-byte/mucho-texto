@@ -8,7 +8,7 @@ import { TIPOS_NOTIFICACION, type Notificacion, type TipoNotificacion } from '@m
 import { useMarcarLeida, useMarcarTodas, useNotificaciones } from '../../api/avisos';
 import { Boton } from '../../ui/Boton';
 import { Mensaje } from '../../ui/Mensaje';
-import { fecha } from '../../ui/formato';
+import { dia } from '../../ui/formato';
 
 const estilo: Record<TipoNotificacion, { icono: string; fondo: string }> = {
   V: { icono: '⏰', fondo: 'bg-amber-100' },
@@ -40,7 +40,7 @@ function hace(iso: string) {
   if (minutos < 60) return `hace ${minutos} min`;
   if (minutos < 24 * 60) return `hace ${Math.floor(minutos / 60)} h`;
   if (minutos < 7 * 24 * 60) return `hace ${Math.floor(minutos / (24 * 60))} d`;
-  return fecha(iso);
+  return dia(iso);
 }
 
 export function Notificaciones() {
@@ -123,7 +123,7 @@ export function Notificaciones() {
                 {expandida && (
                   <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-4 pl-[4.25rem] text-sm">
                     <span className="text-xs text-stone-500">
-                      {TIPOS_NOTIFICACION[n.tipo]} · {fecha(n.fecha_envio)}
+                      {TIPOS_NOTIFICACION[n.tipo]} · {dia(n.fecha_envio)}
                     </span>
                     {ir && (
                       <Link to={ir.a} className="rounded-md bg-stone-900 px-3 py-1.5 font-medium text-white hover:bg-stone-700">
