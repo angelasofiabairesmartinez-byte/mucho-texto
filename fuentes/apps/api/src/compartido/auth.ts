@@ -44,10 +44,9 @@ export const auth = betterAuth({
         after: async (session, context) => {
           if (!context) return;
 
-          const usuario = await context.context.internalAdapter
-  .findUserById(session.userId) as
-  | ({ usuarioId?: unknown } & Record<string, unknown>)
-  | null;
+         const usuario = (await context.context.internalAdapter.findUserById(
+  session.userId,
+)) as { usuarioId?: unknown } | null;
 
           await registrarAuditoria({
             usuarioId:
@@ -65,10 +64,9 @@ export const auth = betterAuth({
         after: async (session, context) => {
           if (!context || context.path !== '/sign-out') return;
 
-          const usuario = await context.context.internalAdapter
-  .findUserById(session.userId) as
-  | ({ usuarioId?: unknown } & Record<string, unknown>)
-  | null;
+         const usuario = (await context.context.internalAdapter.findUserById(
+  session.userId,
+)) as { usuarioId?: unknown } | null;
 
           await registrarAuditoria({
             usuarioId:
