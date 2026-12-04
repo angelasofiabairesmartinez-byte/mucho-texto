@@ -13,3 +13,5 @@ Thumbs.db
 fuentes/apps/api/src/generated/
 *.pdf
 *.tsbuildinfo
+
+!documentacion/diccionario-de-datos.pdf
