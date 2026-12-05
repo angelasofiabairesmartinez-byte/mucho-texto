@@ -60,7 +60,14 @@ export function DetalleCuenta({ id, opciones, verBitacora, cerrar }: Props) {
             <dt className="text-stone-500">Correo</dt>
             <dd className="break-all">{c.correo ?? '—'}</dd>
             <dt className="text-stone-500">Tipo</dt>
-            <dd>{esCliente ? 'Cliente' : `Empleado ${c.codigo_empleado} · ${c.cargo}`}</dd>
+            <dd>{esCliente ? 'Cliente' : `Empleado ${c.codigo_empleado}`}</dd>
+            {!esCliente && (
+              <>
+                {/* El cargo es su puesto de trabajo (dbo.empleado); el rol, lo que puede hacer en el sistema (dbo.usuario) */}
+                <dt className="text-stone-500">Cargo</dt>
+                <dd>{c.cargo} <span className="text-xs text-stone-500">(puesto de trabajo; no cambia con el rol)</span></dd>
+              </>
+            )}
             <dt className="text-stone-500">Creada</dt>
             <dd>{fecha(c.fecha_creacion)}</dd>
             <dt className="text-stone-500">Último acceso</dt>
@@ -75,7 +82,7 @@ export function DetalleCuenta({ id, opciones, verBitacora, cerrar }: Props) {
 
         {/* RF-21.3 Cambiar rol */}
         <section className="space-y-2 border-t border-stone-200 pt-3">
-          <h3 className="text-sm font-semibold">Rol</h3>
+          <h3 className="text-sm font-semibold">Rol <span className="font-normal text-stone-500">· lo que puede hacer en el sistema</span></h3>
           {esCliente ? (
             <p className="text-sm text-stone-600">Es la cuenta de un cliente: siempre tiene el rol Cliente.</p>
           ) : esMia ? (
