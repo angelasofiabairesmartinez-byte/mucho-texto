@@ -2,7 +2,6 @@
 // RF-14.1 Identificar al cliente · RF-14.2 Validaciones del préstamo · RF-14.3 Agregar ejemplares
 // RF-14.4 Registrar préstamo · RF-14.5 Bloqueo por límite · RF-14.6 Registrar devolución
 // RF-14.7 Multa automática · RF-14.8 Reserva en espera
-// MOCK por ahora: ver src/api/prestamos.ts (cada hook dice cómo conectarlo).
 import { useState } from 'react';
 import { Devolucion } from './Devolucion';
 import { Prestamo } from './Prestamo';

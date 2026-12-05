@@ -2,10 +2,8 @@ import { z } from 'zod';
 
 // ============================================================
 // Pantalla 15 · Caja (Bloque 4)
-// Contratos de las rutas que usa la caja. Bloque 2 implementa las
-// rutas devolviendo EXACTAMENTE estas formas (se arman con las
-// vistas y SP que ya existen). Mientras tanto, la app usa datos de
-// prueba (// MOCK en apps/web/src/api/caja.ts).
+// Contratos de las rutas que usa la caja (modulos/mostrador en la API;
+// se arman con las vistas y los SP que ya existen).
 // ============================================================
 
 // GET /api/caja/opciones · RF-15.3, RF-15.4

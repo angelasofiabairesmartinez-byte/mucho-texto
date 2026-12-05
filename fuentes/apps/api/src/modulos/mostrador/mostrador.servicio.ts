@@ -1,5 +1,6 @@
 // Pantallas del empleado (Bloque 4): 13 Inicio, 14 Préstamos y devoluciones,
 // 15 Caja y 16 Clientes y credenciales.
+import { STOCK_MINIMO } from '@muchotexto/shared';
 import type {
   CambiarCredencial,
   ClienteCaja,
@@ -32,7 +33,6 @@ const IMPUESTO_PREDETERMINADO = 1; // ISV 15%
 const PAGO_EN_LINEA = 8;
 const PAGO_MIXTO = 11;
 const PAGO_CONTRA_ENTREGA = 15;
-const STOCK_MINIMO = 2; // con esta cantidad o menos se avisa en el inicio
 const MULTA_POR_DIA = 5;
 
 const num = (v: unknown) => (v === null || v === undefined ? 0 : Number(v));
@@ -89,7 +89,7 @@ export async function inicioEmpleado(empleadoId: number, usuarioId: number): Pro
          AND cr.fecha_vencimiento BETWEEN CAST(GETDATE() AS DATE) AND DATEADD(DAY, 30, CAST(GETDATE() AS DATE))) AS credenciales,
       (SELECT COUNT(*) FROM dbo.vw_multas_pendientes_cliente m WHERE m.saldo_pendiente > 0) AS multas,
       (SELECT COUNT(*) FROM dbo.inventariosucursal i
-       WHERE (${suc} IS NULL OR i.sucursal_id = ${suc}) AND i.cantidad_disponible <= ${STOCK_MINIMO}) AS stock,
+       WHERE (${suc} IS NULL OR i.sucursal_id = ${suc}) AND i.cantidad_disponible < ${STOCK_MINIMO}) AS stock,
       (SELECT COUNT(*) FROM dbo.incidenciaejemplar ie
          INNER JOIN dbo.ejemplar ej ON ej.id = ie.ejemplar_id
          LEFT JOIN dbo.cubiculo cu ON cu.id = ej.cubiculo_id
@@ -149,7 +149,7 @@ export async function inicioEmpleado(empleadoId: number, usuarioId: number): Pro
         FROM dbo.inventariosucursal i
           INNER JOIN dbo.libro l ON l.id = i.libro_id
           INNER JOIN dbo.sucursal s ON s.id = i.sucursal_id
-        WHERE (${suc} IS NULL OR i.sucursal_id = ${suc}) AND i.cantidad_disponible <= ${STOCK_MINIMO}
+        WHERE (${suc} IS NULL OR i.sucursal_id = ${suc}) AND i.cantidad_disponible < ${STOCK_MINIMO}
         ORDER BY i.cantidad_disponible, i.fecha_actualizacion
       ) d
       UNION ALL

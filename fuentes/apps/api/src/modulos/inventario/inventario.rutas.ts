@@ -22,7 +22,7 @@ documentar({
 
 rutasInventario.post(
   '/inventario/movimientos',
-  requiereRol('Inventario', 'Administrador'),
+  requiereRol('Inventario', 'Bibliotecario', 'Gerente', 'Administrador'),
   async (req, res) => {
     const empleadoId = req.usuario?.empleadoId;
 
