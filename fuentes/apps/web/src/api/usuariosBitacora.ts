@@ -203,9 +203,19 @@ function ahora() {
 const hoy = () => ahora().slice(0, 10);
 
 // Igual que dbo.sp_registrar_auditoria: deja una fila en la bitácora
-function auditar(usuario_id: number | null, accion: AccionBitacora, tabla_afectada: string, registro_id: number, detalle: string) {
-  auditoria.push({ auditoria_id: Math.max(0, ...auditoria.map((a) => a.auditoria_id)) + 1, usuario_id, fecha_hora: ahora(), accion, tabla_afectada, registro_id: String(registro_id), detalle });
+function auditar(usuario_id: number | null, accion: AccionBitacora, tabla_afectada: string, registro_id: number | null, detalle: string) {
+  auditoria.push({
+    auditoria_id: Math.max(0, ...auditoria.map((a) => a.auditoria_id)) + 1,
+    usuario_id,
+    fecha_hora: ahora(),
+    accion,
+    tabla_afectada,
+    registro_id: registro_id === null ? null : String(registro_id),
+    detalle,
+  });
 }
+// La usan otras pantallas de prueba (la 22) para que sus cambios salgan en esta bitácora
+export const auditarCambio = auditar;
 
 const rol = (id: number) => opciones.roles.find((r) => r.id === id);
 const cargo = (id: number) => opciones.cargos.find((c) => c.id === id)?.nombre ?? '—';

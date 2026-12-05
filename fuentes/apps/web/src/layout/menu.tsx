@@ -19,6 +19,7 @@ import { PanelReportes } from '../pantallas/18-panel-reportes/Pantalla';
 import { ComprasProveedores } from '../pantallas/19-compras-proveedores/Pantalla';
 import { BibliotecaDigital } from '../pantallas/20-biblioteca-digital/Pantalla';
 import { UsuariosBitacora } from '../pantallas/21-usuarios-bitacora/Pantalla';
+import { AjustesPantalla } from '../pantallas/22-ajustes/Pantalla';
 
 // ============================================================
 // Las 22 pantallas del documento de mockups.
@@ -60,5 +61,5 @@ export const menu: ItemMenu[] = [
   { numero: '19', etiqueta: 'Compras y proveedores', ruta: '/admin/compras', roles: [...ADMIN, 'Compras'], bloque: 4, grupo: 'Administración', componente: ComprasProveedores },
   { numero: '20', etiqueta: 'Biblioteca digital', ruta: '/admin/digital', roles: ['Administrador'], bloque: 3, grupo: 'Administración', componente: BibliotecaDigital },
   { numero: '21', etiqueta: 'Usuarios y bitácora', ruta: '/admin/usuarios', roles: ['Administrador'], bloque: 4, grupo: 'Administración', componente: UsuariosBitacora },
-  { numero: '22', etiqueta: 'Ajustes', ruta: '/admin/ajustes', roles: ['Administrador'], bloque: 4, grupo: 'Administración' },
+  { numero: '22', etiqueta: 'Ajustes', ruta: '/admin/ajustes', roles: ['Administrador'], bloque: 4, grupo: 'Administración', componente: AjustesPantalla },
 ];
