@@ -12,3 +12,4 @@ export * from './inventario.js';
 export * from './audiolibros.js';
 export * from './caja.js';
 export * from './avisos.js';
+export * from './compras-proveedores.js';

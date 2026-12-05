@@ -223,6 +223,22 @@ function moverStock(m: RegistrarMovimiento): MovimientoRegistrado {
   return { movimiento_id, cantidad_disponible: origen.disponible };
 }
 
+// ---------- Para la pantalla 19 (Compras): usa los mismos libros de prueba ----------
+// Así una compra registrada en la 19 se ve como ENTRADA en la 17, igual que
+// hace dbo.sp_registrar_compra_proveedor. Se quita al conectar las rutas reales.
+export function librosDePrueba() {
+  return [...libros.values()].map(({ libro_id, titulo, isbn, autores }) => ({ libro_id, titulo, isbn: isbn ?? null, autores }));
+}
+export const existenciaDePrueba = (libro_id: number, sucursal_id: number) => libros.get(libro_id)?.stock.get(sucursal_id)?.disponible ?? 0;
+export function entradaPorCompra(libro_id: number, sucursal_id: number, cantidad: number, compraId: number, empleado: string) {
+  const l = existe(libro_id);
+  const s = l.stock.get(sucursal_id) ?? st(0, 0, 0, 0);
+  s.disponible += cantidad;
+  s.actualizado = ahora();
+  l.stock.set(sucursal_id, s);
+  anotar(libro_id, sucursal_id, 'ENTRADA', cantidad, `Compra a proveedor ${compraId}, libro ${libro_id}`, ahora(), empleado);
+}
+
 // ---------- Hooks que usa la pantalla ----------
 const refrescar = (qc: ReturnType<typeof useQueryClient>) => qc.invalidateQueries({ queryKey: ['inventario'] });
 
