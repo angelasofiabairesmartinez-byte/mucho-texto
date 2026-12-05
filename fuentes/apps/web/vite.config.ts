@@ -9,4 +9,9 @@ export default defineConfig({
     // Las llamadas a /api van a la API local (evita problemas de CORS)
     proxy: { '/api': 'http://localhost:3000' },
   },
+  // Versión compilada (PWA instalable): pnpm build y luego pnpm --filter @muchotexto/web preview
+  preview: {
+    port: 4173,
+    proxy: { '/api': 'http://localhost:3000' },
+  },
 });

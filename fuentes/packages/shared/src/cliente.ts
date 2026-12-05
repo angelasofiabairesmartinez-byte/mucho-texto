@@ -22,6 +22,7 @@ export type InicioCliente = {
     recurso_audio_id: number | null;
   } | null;
   recomendaciones: { libro_id: number; titulo: string; autores: string | null; motivo: string }[];
+  recomendaciones_ia: boolean; // true si los motivos los escribió la IA (OpenRouter)
 };
 
 // GET /api/libros/:id · Pantalla 03 (RF-03.1 a RF-03.9)
@@ -54,7 +55,8 @@ export type LibroFicha = LibroResumen & {
 };
 
 // POST /api/prestamos/solicitudes · RF-03.3
-export const SolicitarPrestamo = z.object({ libroId: z.number().int().positive() });
+// sucursalId: dónde lo retira el cliente (si no la elige, la que tenga más ejemplares)
+export const SolicitarPrestamo = z.object({ libroId: z.number().int().positive(), sucursalId: z.number().int().positive().optional() });
 export type SolicitarPrestamo = z.infer<typeof SolicitarPrestamo>;
 export type SolicitudRegistrada = { prestamos_activos: number; limite_prestamos: number; plazo_dias: number };
 
@@ -399,3 +401,6 @@ export const EsquemaPagoMultaRegistrado = z.object({
 });
 export type PagoMultaRegistrado =
   z.infer<typeof EsquemaPagoMultaRegistrado>;
+
+// GET /api/libros/:id/web · Búsqueda en la web con SearXNG (ficha del libro)
+export type ResultadoWeb = { titulo: string; url: string; sitio: string; resumen: string | null };

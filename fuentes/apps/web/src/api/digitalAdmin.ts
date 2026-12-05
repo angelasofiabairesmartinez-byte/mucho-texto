@@ -1,6 +1,6 @@
 // Hooks de la pantalla 20 · Biblioteca digital (administrador). Rutas reales.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { GenerarAudiolibro, PanelDigital, TrabajoAudiolibro, TrabajoCreado } from '@muchotexto/shared';
+import type { GenerarAudiolibro, PanelDigital, PublicarTexto, TextoPublicado, TrabajoAudiolibro, TrabajoCreado } from '@muchotexto/shared';
 import { pedir } from './cliente';
 
 export function usePanelDigital() {
@@ -34,6 +34,16 @@ export function useRetirarRecurso() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (recursoId: number) => pedir<unknown>(`/admin/recursos-digitales/${recursoId}/retirar`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'digital'] }),
+  });
+}
+
+// RF-20.2 Subir o reemplazar el texto (dbo.sp_publicar_texto_digital).
+export function usePublicarTexto(libroId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (datos: PublicarTexto) =>
+      pedir<TextoPublicado>(`/admin/libros/${libroId}/texto`, { method: 'POST', body: JSON.stringify(datos) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'digital'] }),
   });
 }

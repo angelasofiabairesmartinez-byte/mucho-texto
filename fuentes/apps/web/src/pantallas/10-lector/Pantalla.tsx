@@ -2,8 +2,8 @@
 // RF-10.1 Leer por páginas · RF-10.2 Guardar progreso · RF-10.3 Índice de capítulos
 // RF-10.4 Ajustes de lectura · RF-10.5 Subrayar, nota y copiar · RF-10.6 Marcador
 // RF-10.7 Panel de notas (escritorio) · RF-10.8 Restricción
-// MOCK: el texto y las notas son datos de prueba hasta que Bloque 2 publique las rutas
-// de /api/mi-cuenta/biblioteca-digital/:recursoId (contrato en packages/shared/src/cuenta.ts).
+// Datos reales: /api/mi-cuenta/biblioteca-digital/:recursoId (lectura, páginas, progreso y notas).
+// El texto lo sube el administrador en la pantalla 20.
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { Lectura } from '@muchotexto/shared';
@@ -28,6 +28,15 @@ export function Lector() {
     return (
       <div className="space-y-3">
         <Mensaje tipo="error">{lectura.error.message}</Mensaje>
+        <Link to="/mi-biblioteca" className="text-sm underline">← Volver a mis libros</Link>
+      </div>
+    );
+  }
+  if (!lectura.data.texto_disponible) {
+    return (
+      <div className="space-y-3">
+        <h1 className="text-xl font-semibold">{lectura.data.titulo}</h1>
+        <Mensaje>Este libro todavía no tiene su texto cargado. Pronto podrás leerlo aquí.</Mensaje>
         <Link to="/mi-biblioteca" className="text-sm underline">← Volver a mis libros</Link>
       </div>
     );

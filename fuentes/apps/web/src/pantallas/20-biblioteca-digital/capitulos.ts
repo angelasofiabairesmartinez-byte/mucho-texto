@@ -1,12 +1,14 @@
-// Divide el texto de un libro en capítulos para narrarlos uno por uno.
-// Un capítulo empieza en una línea como "Capítulo 3" o "CAPÍTULO III: El regreso".
+// Divide el texto de un libro en capítulos (para narrarlos uno por uno o
+// para el índice del lector). Un capítulo empieza en una línea como
+// "Capítulo 3" o "CAPÍTULO III: El regreso".
 import { MAX_CARACTERES_CAPITULO } from '@muchotexto/shared';
 
 export type CapituloTexto = { titulo: string; texto: string };
 
 const ENCABEZADO = /^\s*cap[ií]tulo\s+([0-9]+|[ivxlc]+|[a-záéíóúñ]+)\b.*$/i;
 
-export function dividirCapitulos(texto: string): CapituloTexto[] {
+// partir: corta los capítulos muy largos (solo hace falta para la voz).
+export function dividirCapitulos(texto: string, partir = true): CapituloTexto[] {
   const lineas = texto.replace(/\r\n?/g, '\n').split('\n');
   const capitulos: CapituloTexto[] = [];
   let actual: { titulo: string; lineas: string[] } | null = null;
@@ -24,7 +26,7 @@ export function dividirCapitulos(texto: string): CapituloTexto[] {
 
   // Se descartan capítulos vacíos (por ejemplo, un índice al inicio).
   const conTexto = capitulos.filter((c) => c.texto.length > 0);
-  return conTexto.flatMap(partirSiEsLargo);
+  return partir ? conTexto.flatMap(partirSiEsLargo) : conTexto;
 }
 
 function cerrar(c: { titulo: string; lineas: string[] }): CapituloTexto {

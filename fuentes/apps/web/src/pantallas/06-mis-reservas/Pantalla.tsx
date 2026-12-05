@@ -1,8 +1,8 @@
 // Pantalla 06 · Mis reservas (Bloque 3)
 // RF-06.1 Reservas activas · RF-06.2 Posición en la fila · RF-06.3 Reserva disponible
 // RF-06.4 Cancelar reserva · RF-06.5 Historial de reservas
-// MOCK: datos de prueba hasta que Bloque 2 publique GET /api/mi-cuenta/reservas
-// y POST /api/mi-cuenta/reservas/:id/cancelar (contrato en packages/shared/src/cuenta.ts).
+// Datos reales: GET /api/mi-cuenta/reservas y DELETE /api/mi-cuenta/reservas/:id
+// (dbo.sp_cancelar_reserva).
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useCancelarReserva, useMisReservas } from '../../api/cuenta';
