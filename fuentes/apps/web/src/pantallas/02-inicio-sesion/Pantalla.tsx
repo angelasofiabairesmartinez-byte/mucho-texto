@@ -1,36 +1,34 @@
-import { useState, type FormEvent } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation, useNavigate } from "react-router";
-import { pedir } from "../../api/cliente";
-import { authClient } from "../../auth/auth-client";
-import { Campo } from "../../ui/Campo";
-import { Boton } from "../../ui/Boton";
-import { Mensaje } from "../../ui/Mensaje";
+import { useState, type FormEvent } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation, useNavigate } from 'react-router';
+import { pedir } from '../../api/cliente';
+import { authClient } from '../../auth/auth-client';
+import { Campo } from '../../ui/Campo';
+import { Boton } from '../../ui/Boton';
+import { Mensaje } from '../../ui/Mensaje';
 
 export function PantallaInicioSesion() {
   const navigate = useNavigate();
   const location = useLocation();
   const qc = useQueryClient();
 
-  const [correo, setCorreo] = useState("");
-  const [contrasena, setContrasena] = useState("");
-  const [error, setError] = useState("");
+  const [correo, setCorreo] = useState('');
+  const [contrasena, setContrasena] = useState('');
+  const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
   const [cargandoGoogle, setCargandoGoogle] = useState(false);
   // Google solo aparece si la API tiene sus claves en el .env
   const proveedores = useQuery({
-    queryKey: ["sesion", "proveedores"],
+    queryKey: ['sesion', 'proveedores'],
     staleTime: Infinity,
-    queryFn: () => pedir<{ google: boolean }>("/sesion/proveedores"),
+    queryFn: () => pedir<{ google: boolean }>('/sesion/proveedores'),
   });
 
-  const destino =
-    (location.state as { from?: { pathname?: string } } | null)?.from
-      ?.pathname ?? "/";
+  const destino = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? '/';
 
   async function iniciarSesion(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    setError("");
+    setError('');
     setCargando(true);
 
     try {
@@ -40,7 +38,7 @@ export function PantallaInicioSesion() {
       });
 
       if (resultado.error) {
-        setError(resultado.error.message ?? "No se pudo iniciar sesión.");
+        setError(resultado.error.message ?? 'No se pudo iniciar sesión.');
         return;
       }
 
@@ -48,29 +46,27 @@ export function PantallaInicioSesion() {
       await qc.invalidateQueries();
       navigate(destino, { replace: true });
     } catch {
-      setError("No se pudo conectar con el servidor.");
+      setError('No se pudo conectar con el servidor.');
     } finally {
       setCargando(false);
     }
   }
 
   async function iniciarSesionGoogle() {
-    setError("");
+    setError('');
     setCargandoGoogle(true);
 
     try {
       const resultado = await authClient.signIn.social({
-        provider: "google",
+        provider: 'google',
         callbackURL: `${window.location.origin}${destino}`,
       });
 
       if (resultado.error) {
-        setError(
-          resultado.error.message ?? "No se pudo iniciar sesión con Google.",
-        );
+        setError(resultado.error.message ?? 'No se pudo iniciar sesión con Google.');
       }
     } catch {
-      setError("No se pudo conectar con Google.");
+      setError('No se pudo conectar con Google.');
     } finally {
       setCargandoGoogle(false);
     }
@@ -107,12 +103,8 @@ export function PantallaInicioSesion() {
             onChange={(e) => setContrasena(e.target.value)}
           />
 
-          <Boton
-            type="submit"
-            disabled={cargando || cargandoGoogle}
-            className="w-full"
-          >
-            {cargando ? "Iniciando sesión..." : "Iniciar sesión"}
+          <Boton type="submit" disabled={cargando || cargandoGoogle} className="w-full">
+            {cargando ? 'Iniciando sesión...' : 'Iniciar sesión'}
           </Boton>
         </form>
         {proveedores.data?.google && (
@@ -122,22 +114,28 @@ export function PantallaInicioSesion() {
                 <div className="w-full border-t border-stone-200" />
               </div>
               <div className="relative flex justify-center">
-                <span className="bg-white px-2 text-sm text-stone-500">
-                  O continúa con
-                </span>
+                <span className="bg-white px-2 text-sm text-stone-500">O continúa con</span>
               </div>
             </div>
 
-            <Boton
+            {/* Botón propio: el de ui/Boton trae texto blanco y aquí quedaba invisible */}
+            <button
               type="button"
               onClick={iniciarSesionGoogle}
               disabled={cargando || cargandoGoogle}
-              className="w-full bg-white text-stone-900 border border-stone-300 hover:bg-stone-100"
+              className="flex w-full items-center justify-center gap-2 rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-900 hover:bg-stone-100 disabled:opacity-50"
             >
-              {cargandoGoogle
-                ? "Conectando con Google..."
-                : "Continuar con Google"}
-            </Boton>
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4">
+                <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7z" />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z"
+                />
+                <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4-3.1z" />
+                <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A11.9 11.9 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
+              </svg>
+              {cargandoGoogle ? 'Conectando con Google...' : 'Continuar con Google'}
+            </button>
           </div>
         )}
       </section>
