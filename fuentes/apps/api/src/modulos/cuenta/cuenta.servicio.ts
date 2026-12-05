@@ -17,6 +17,7 @@ import type {
 } from '@muchotexto/shared';
 import { prisma } from '../../compartido/db.js';
 import { ErrorApp } from '../../compartido/errores.js';
+import { recomendar } from './recomendaciones.js';
 
 const MULTA_POR_DIA = 5;
 // Formas de pago que se aceptan en línea (RF-04.5)
@@ -146,6 +147,7 @@ export async function inicioCliente(clienteId: number): Promise<InicioCliente> {
       INNER JOIN dbo.libro l ON l.id = rd.libro_id
     WHERE pl.cliente_id = ${clienteId} AND rd.tipo = N'T' AND rd.estado = 1 AND pl.porcentaje < 100
     ORDER BY pl.fecha_ultima_lectura DESC`;
+  const recomendaciones = await recomendar(clienteId);
   return {
     prestamos_activos: s.prestamos_activos,
     limite_prestamos: s.limite_prestamos,
@@ -161,7 +163,8 @@ export async function inicioCliente(clienteId: number): Promise<InicioCliente> {
           recurso_audio_id: leyendo.recurso_audio_id,
         }
       : null,
-    recomendaciones: await recomendacionesSql(clienteId),
+    recomendaciones: recomendaciones.lista,
+    recomendaciones_ia: recomendaciones.ia,
   };
 }
 

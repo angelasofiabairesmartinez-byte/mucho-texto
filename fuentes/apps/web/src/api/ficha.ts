@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CrearResena, EstadoDeseo, LibroFicha, ReservaCreada, SolicitudRegistrada } from '@muchotexto/shared';
+import type { CrearResena, EstadoDeseo, LibroFicha, ReservaCreada, ResultadoWeb, SolicitudRegistrada } from '@muchotexto/shared';
 import { pedir } from './cliente';
 
 // Pantalla 03 · Ficha del libro. Rutas reales:
@@ -57,5 +57,16 @@ export function useCrearResena(id: number) {
   return useMutation({
     mutationFn: (datos: CrearResena) => pedir<{ resena_id: number }>(`/libros/${id}/resenas`, { method: 'POST', body: JSON.stringify(datos) }),
     onSuccess: invalidar,
+  });
+}
+
+// Búsqueda en la web con SearXNG (GET /api/libros/:id/web)
+export function useBuscarEnLaWeb(id: number, activo: boolean) {
+  return useQuery({
+    queryKey: ['libros', id, 'web'],
+    queryFn: () => pedir<ResultadoWeb[]>(`/libros/${id}/web`),
+    enabled: activo && id > 0,
+    staleTime: Infinity,
+    retry: false,
   });
 }

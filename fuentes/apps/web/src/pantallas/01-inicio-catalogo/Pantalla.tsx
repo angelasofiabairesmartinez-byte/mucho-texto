@@ -93,7 +93,7 @@ export function InicioCatalogo() {
 
             {/* RF-01.4 Recomendaciones */}
             {inicio.data && inicio.data.recomendaciones.length > 0 && (
-              <Tarjeta titulo="Recomendados para ti">
+              <Tarjeta titulo={inicio.data.recomendaciones_ia ? 'Recomendados para ti ✦ IA' : 'Recomendados para ti'}>
                 <ul className="divide-y divide-stone-100">
                   {inicio.data.recomendaciones.map((r) => (
                     <li key={r.libro_id} className="py-2">

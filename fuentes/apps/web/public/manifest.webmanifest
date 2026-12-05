@@ -1,0 +1,22 @@
+{
+  "name": "Mucho Texto · Biblioteca y librería",
+  "short_name": "Mucho Texto",
+  "description": "Catálogo, préstamos, compras, lector y audiolibros de la biblioteca Mucho Texto.",
+  "lang": "es-HN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fafaf9",
+  "theme_color": "#1c1917",
+  "categories": ["books", "education"],
+  "icons": [
+    { "src": "/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Mi biblioteca digital", "url": "/mi-biblioteca", "icons": [{ "src": "/icono-192.png", "sizes": "192x192" }] },
+    { "name": "Mis préstamos", "url": "/mis-prestamos", "icons": [{ "src": "/icono-192.png", "sizes": "192x192" }] }
+  ]
+}
