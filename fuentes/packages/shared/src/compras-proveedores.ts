@@ -2,11 +2,9 @@ import { z } from 'zod';
 
 // ============================================================
 // Pantalla 19 · Compras y proveedores (Bloque 4)
-// Contratos de las rutas que usa la pantalla. Registrar la compra
-// usa la ruta real POST /api/compras/proveedor (RegistrarCompraProveedor
-// en compras.ts, dbo.sp_registrar_compra_proveedor). Las demás son una
-// PROPUESTA para Bloque 2; mientras no existan, la app usa datos de
-// prueba (// MOCK en apps/web/src/api/comprasProveedores.ts).
+// Contratos de las rutas que usa la pantalla (modulos/proveedores en la API).
+// Registrar la compra usa POST /api/compras/proveedor (RegistrarCompraProveedor
+// en compras.ts, dbo.sp_registrar_compra_proveedor).
 // ============================================================
 
 type Opcion = { id: number; nombre: string };
@@ -33,8 +31,7 @@ export type Proveedor = {
 const opcional = (max: number, mensaje: string) => z.string().trim().max(max, mensaje).optional();
 
 // POST /api/proveedores y PUT /api/proveedores/:id
-// PROPUESTA a Bloque 1: todavía no hay SP para crear o editar proveedores
-// (la ruta puede escribir en dbo.proveedor directo con Prisma).
+// dbo.sp_registrar_proveedor y dbo.sp_editar_proveedor (lista: dbo.vw_proveedores)
 export const DatosProveedor = z.object({
   nombre: z.string().trim().min(3, 'Escribe el nombre del proveedor').max(100, 'Máximo 100 caracteres'),
   telefono: opcional(25, 'Máximo 25 caracteres'),
@@ -44,7 +41,7 @@ export const DatosProveedor = z.object({
 export type DatosProveedor = z.infer<typeof DatosProveedor>;
 
 // DELETE /api/proveedores/:id
-// Solo si no tiene compras (fk_compra_proveedor no deja borrarlo y se pierde el historial).
+// dbo.sp_eliminar_proveedor: solo si no tiene compras (no se pierde el historial).
 
 // ---------- RF-19.2 Nueva compra ----------
 

@@ -1,7 +1,6 @@
 // Pantalla 17 · Catálogo e inventario (Bloque 4)
 // RF-17.1 Registro de libros · RF-17.2 Edición y eliminación de libros · RF-17.3 Stock por sucursal
 // RF-17.4 Ejemplares · RF-17.5 Incidencias · RF-17.6 Movimientos de inventario
-// MOCK por ahora: ver src/api/inventario.ts (cada hook dice cómo conectarlo).
 import { useEffect, useRef, useState } from 'react';
 import { STOCK_MINIMO, type FiltrosInventario } from '@muchotexto/shared';
 import { useLibrosInventario, useOpcionesInventario } from '../../api/inventario';

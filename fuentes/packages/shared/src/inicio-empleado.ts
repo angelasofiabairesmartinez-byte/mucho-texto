@@ -3,9 +3,8 @@
 // GET /api/empleados/yo/inicio · RF-13.1, RF-13.3, RF-13.4
 // La API arma la respuesta con las vistas que ya existen
 // (vw_clientes_prestamos_retrasados, vw_reservas_pendientes,
-// vw_clientes_credenciales_inactivas, vw_multas_pendientes_cliente,
-// vw_inventario_sucursal). Mientras tanto, la app usa datos de prueba
-// (// MOCK en src/api/inicioEmpleado.ts).
+// vw_clientes_credenciales_inactivas, vw_multas_pendientes_cliente)
+// y con dbo.inventariosucursal e dbo.incidenciaejemplar.
 // ============================================================
 
 // RF-13.1 Datos de la sesión (lo que no trae Better Auth)

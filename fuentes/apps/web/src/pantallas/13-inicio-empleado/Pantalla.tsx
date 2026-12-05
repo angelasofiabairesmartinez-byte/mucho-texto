@@ -1,7 +1,6 @@
 // Pantalla 13 · Inicio del empleado (Bloque 4)
 // RF-13.1 Datos de la sesión · RF-13.2 Accesos rápidos · RF-13.3 Pendientes del día
 // RF-13.4 Por atender · RF-13.5 Menú según el rol
-// MOCK por ahora: ver src/api/inicioEmpleado.ts.
 import { Link } from 'react-router';
 import type { CasoPorAtender } from '@muchotexto/shared';
 import { useInicioEmpleado } from '../../api/inicioEmpleado';

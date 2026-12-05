@@ -89,9 +89,12 @@ export function Ejemplares({ libroId }: { libroId: number }) {
           <p className="text-sm font-medium">Nuevo ejemplar en {opciones.data?.sucursal.nombre}</p>
           <div className="grid gap-3 sm:grid-cols-3">
             <Campo etiqueta="Código de barras" inputMode="numeric" maxLength={40} placeholder="7500000000099" error={e.codigo_barras?.message} {...form.register('codigo_barras')} />
-            <Campo etiqueta="Ubicación (opcional)" maxLength={40} placeholder="Estante A · Cubículo 3" error={e.ubicacion?.message} {...form.register('ubicacion', { setValueAs: (v: string) => v?.trim() || undefined })} />
+            <Campo etiqueta="Ubicación (opcional)" maxLength={40} list="ubicaciones-sucursal" placeholder={opciones.data?.ubicaciones[0]?.nombre ?? 'EST-01 · C-01'} error={e.ubicacion?.message} {...form.register('ubicacion', { setValueAs: (v: string) => v?.trim() || undefined })} />
             <Campo etiqueta="Costo (opcional)" type="number" min={0} step="0.01" inputMode="decimal" error={e.precio_adquisicion?.message} {...form.register('precio_adquisicion', { setValueAs: (v: string) => (v === '' ? undefined : Number(v)) })} />
           </div>
+          <datalist id="ubicaciones-sucursal">
+            {opciones.data?.ubicaciones.map((u) => <option key={u.id} value={u.nombre} />)}
+          </datalist>
           {agregar.isError && <Mensaje tipo="error">{agregar.error.message}</Mensaje>}
           <div className="flex gap-2">
             <Boton type="submit" disabled={agregar.isPending}>{agregar.isPending ? 'Agregando…' : 'Agregar'}</Boton>
