@@ -1,8 +1,8 @@
 // Pantalla 04 · Carrito y pago (Bloque 3)
 // RF-04.1 Ver y editar · RF-04.2 Descuento · RF-04.3 Totales · RF-04.4 Forma de pago
 // RF-04.5 Retiro en sucursal · RF-04.6 Pagar · RF-04.7 Validaciones
-// MOCK: opciones y pago con datos de prueba hasta que Bloque 2 publique
-// /api/mi-cuenta/compra/opciones y POST /api/mi-cuenta/compras (contrato en packages/shared/src/cuenta.ts).
+// Datos reales: GET /api/mi-cuenta/compra/opciones y POST /api/mi-cuenta/compras
+// (dbo.sp_registrar_venta con canal L).
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { calcularTotales, useComprar, useOpcionesCompra } from '../../api/cuenta';

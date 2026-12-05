@@ -24,15 +24,27 @@ export function Acciones({ libro }: { libro: LibroFicha }) {
         <Mensaje>Inicia sesión para pedir prestado, reservar o comprar.</Mensaje>
       ) : disponibles > 0 ? (
         <>
-          <Boton className="w-full" disabled={!cliente.puede_prestar || solicitar.isPending || solicitar.isSuccess} onClick={() => solicitar.mutate()}>
-            {solicitar.isPending ? 'Solicitando…' : solicitar.isSuccess ? 'Préstamo solicitado' : 'Solicitar préstamo'}
+          <Boton
+            className="w-full"
+            disabled={!cliente.puede_prestar || cliente.reserva_pendiente || solicitar.isPending || solicitar.isSuccess}
+            onClick={() => solicitar.mutate()}
+          >
+            {solicitar.isPending ? 'Solicitando…' : solicitar.isSuccess || cliente.reserva_pendiente ? 'Préstamo solicitado' : 'Solicitar préstamo'}
           </Boton>
-          {!cliente.puede_prestar && cliente.motivo_bloqueo && <Mensaje tipo="error">{cliente.motivo_bloqueo}</Mensaje>}
+          {!cliente.puede_prestar && !cliente.reserva_pendiente && cliente.motivo_bloqueo && <Mensaje tipo="error">{cliente.motivo_bloqueo}</Mensaje>}
           {solicitar.isError && <Mensaje tipo="error">{solicitar.error.message}</Mensaje>}
-          {solicitar.isSuccess && (
+          {solicitar.isSuccess ? (
             <Mensaje tipo="exito">
-              Retíralo en la sucursal. {solicitar.data.prestamos_activos} de {solicitar.data.limite_prestamos} préstamos en uso · plazo de {solicitar.data.plazo_dias} días
+              Te apartamos un ejemplar en <strong>{solicitar.data.sucursal}</strong>. Retíralo antes del{' '}
+              {new Date(solicitar.data.fecha_limite_retiro).toLocaleDateString('es-HN', { day: 'numeric', month: 'long' })}; el préstamo es por{' '}
+              {solicitar.data.plazo_dias} días.
             </Mensaje>
+          ) : (
+            cliente.reserva_pendiente && (
+              <Mensaje tipo="info">
+                Ya tienes una solicitud de este libro. Mírala en <Link to="/mis-reservas" className="underline">Mis reservas</Link>.
+              </Mensaje>
+            )
           )}
         </>
       ) : (
