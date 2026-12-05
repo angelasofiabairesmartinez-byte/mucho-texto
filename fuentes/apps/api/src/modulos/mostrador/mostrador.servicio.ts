@@ -27,6 +27,11 @@ import { prisma } from '../../compartido/db.js';
 import { ErrorApp } from '../../compartido/errores.js';
 
 const IMPUESTO_PREDETERMINADO = 1; // ISV 15%
+// En caja no se ofrecen: el pago en línea es de la app, el mixto ya se arma
+// combinando formas de pago y el contra entrega es para envíos
+const PAGO_EN_LINEA = 8;
+const PAGO_MIXTO = 11;
+const PAGO_CONTRA_ENTREGA = 15;
 const STOCK_MINIMO = 2; // con esta cantidad o menos se avisa en el inicio
 const MULTA_POR_DIA = 5;
 
@@ -394,7 +399,10 @@ export async function opcionesCaja(empleadoId: number): Promise<OpcionesCaja> {
   if (!sucursal) throw new ErrorApp(409, 'SIN_SUCURSAL', 'No hay sucursales registradas');
 
   const formas = await prisma.$queryRaw<{ forma_pago_id: number; nombre: string }[]>`
-    SELECT f.id AS forma_pago_id, f.nombre FROM dbo.formapago f ORDER BY f.id`;
+    SELECT f.id AS forma_pago_id, f.nombre
+    FROM dbo.formapago f
+    WHERE f.id NOT IN (${PAGO_EN_LINEA}, ${PAGO_MIXTO}, ${PAGO_CONTRA_ENTREGA})
+    ORDER BY f.id`;
 
   const impuestos = await prisma.$queryRaw<{ impuesto_id: number; nombre: string; porcentaje: unknown }[]>`
     SELECT i.id AS impuesto_id, i.nombre, i.porcentaje
