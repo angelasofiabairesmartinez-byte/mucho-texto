@@ -18,6 +18,7 @@ import {
   renovarPrestamo,
   solicitarPrestamo,
 } from './cuenta.servicio.js';
+import { buscarEnLaWeb } from './buscador.js';
 
 export const rutasCuenta = Router();
 
@@ -55,6 +56,13 @@ rutasCuenta.get('/libros/:id', sesionOpcional, async (req, res, next) => {
   if (!p.success) return next();
   const clienteId = req.usuario?.rol === 'Cliente' ? (req.usuario.clienteId ?? null) : null;
   res.json({ ok: true, data: await fichaLibro(p.data.id, clienteId) });
+});
+
+// Más información del libro en la web (SearXNG)
+documentar({ metodo: 'get', ruta: '/api/libros/:id/web', modulo: MODULO, resumen: 'Buscar el libro en la web (SearXNG)', params: ParametroLibroId });
+rutasCuenta.get('/libros/:id/web', requiereRol(), async (req, res) => {
+  const { id } = ParametroLibroId.parse(req.params);
+  res.json({ ok: true, data: await buscarEnLaWeb(id) });
 });
 
 // RF-03.9 Escribir una reseña

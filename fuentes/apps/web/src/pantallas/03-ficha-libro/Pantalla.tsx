@@ -10,6 +10,7 @@ import { Portada } from '../../ui/Portada';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { dinero, lista } from '../../ui/formato';
 import { Acciones } from './Acciones';
+import { EnLaWeb } from './EnLaWeb';
 import { Resenas } from './Resenas';
 
 export function FichaLibro() {
@@ -88,6 +89,7 @@ export function FichaLibro() {
             )}
           </Tarjeta>
           <Acciones libro={libro} />
+          <EnLaWeb libroId={libro.libro_id} />
         </aside>
       </div>
 

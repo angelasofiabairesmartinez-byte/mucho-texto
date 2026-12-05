@@ -2,8 +2,7 @@
 #   docker compose up -d            -> SQL Server + creación de la BD con datos
 #   docker compose run --rm db-init -> vuelve a crear la BD desde cero
 #   docker compose --profile ia up -d voz -> voz con IA para los audiolibros (Kokoro)
-# Los servicios de monitoreo, S3 y SearXNG se agregan con perfiles
-# (docker compose --profile extras up -d) cuando estén listos.
+#   docker compose --profile ia up -d buscador -> búsqueda en la web (SearXNG)
 services:
   db:
     image: mcr.microsoft.com/mssql/server:2025-latest
@@ -46,6 +45,20 @@ services:
     profiles: ["ia"]
     ports:
       - "127.0.0.1:${VOZ_PORT:-8880}:8880"
+    restart: unless-stopped
+
+  # Búsqueda en la web para la ficha del libro (pantalla 03): SearXNG, metabuscador
+  # de código abierto que no guarda datos de quien busca. GET /search?q=...&format=json
+  buscador:
+    image: searxng/searxng:latest
+    container_name: muchotexto-buscador
+    profiles: ["ia"]
+    ports:
+      - "127.0.0.1:${BUSCADOR_PORT:-8888}:8080"
+    environment:
+      SEARXNG_BASE_URL: http://localhost:${BUSCADOR_PORT:-8888}/
+    volumes:
+      - ./infra/searxng/settings.yml:/etc/searxng/settings.yml:ro
     restart: unless-stopped
 
 volumes:

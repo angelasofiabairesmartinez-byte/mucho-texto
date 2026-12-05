@@ -113,6 +113,31 @@ function Reproductor({ datos }: { datos: Escucha }) {
     else a.pause();
   };
 
+  // Controles en la pantalla bloqueada y en los auriculares (Media Session, PWA).
+  const capituloActual = [...datos.capitulos].reverse().find((c) => c.posicion_inicio <= segundo + 0.5)?.titulo;
+  const controles = useRef({ alternar, mover, segundo });
+  controles.current = { alternar, mover, segundo };
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: datos.titulo,
+      artist: datos.autores ?? 'Mucho Texto',
+      album: capituloActual ?? 'Audiolibro',
+      artwork: [{ src: '/icono-512.png', sizes: '512x512', type: 'image/png' }],
+    });
+  }, [datos.titulo, datos.autores, capituloActual]);
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+    const ms = navigator.mediaSession;
+    ms.setActionHandler('play', () => controles.current.alternar());
+    ms.setActionHandler('pause', () => controles.current.alternar());
+    ms.setActionHandler('seekbackward', () => controles.current.mover(controles.current.segundo - 15));
+    ms.setActionHandler('seekforward', () => controles.current.mover(controles.current.segundo + 15));
+    return () => {
+      for (const accion of ['play', 'pause', 'seekbackward', 'seekforward'] as const) ms.setActionHandler(accion, null);
+    };
+  }, []);
+
   // Teclado: espacio reproduce o pausa; flechas mueven 15 s.
   useEffect(() => {
     const alPresionar = (e: KeyboardEvent) => {

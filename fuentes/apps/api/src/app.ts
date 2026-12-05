@@ -20,7 +20,7 @@ import { rutasCuenta } from './modulos/cuenta/cuenta.rutas.js';
 import { rutasLectura } from './modulos/lectura/lectura.rutas.js';
 
 export const app = express();
-app.use(cors({ origin: process.env.WEB_URL ?? 'http://localhost:5173', credentials: true }));
+app.use(cors({ origin: [process.env.WEB_URL ?? 'http://localhost:5173', 'http://localhost:4173'], credentials: true }));
 app.all('/api/auth/{*any}', toNodeHandler(auth));
 app.use(express.json({ limit: '5mb' }));
 

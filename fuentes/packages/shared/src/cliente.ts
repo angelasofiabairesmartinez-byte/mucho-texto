@@ -22,6 +22,7 @@ export type InicioCliente = {
     recurso_audio_id: number | null;
   } | null;
   recomendaciones: { libro_id: number; titulo: string; autores: string | null; motivo: string }[];
+  recomendaciones_ia: boolean; // true si los motivos los escribió la IA (OpenRouter)
 };
 
 // GET /api/libros/:id · Pantalla 03 (RF-03.1 a RF-03.9)
@@ -399,3 +400,6 @@ export const EsquemaPagoMultaRegistrado = z.object({
 });
 export type PagoMultaRegistrado =
   z.infer<typeof EsquemaPagoMultaRegistrado>;
+
+// GET /api/libros/:id/web · Búsqueda en la web con SearXNG (ficha del libro)
+export type ResultadoWeb = { titulo: string; url: string; sitio: string; resumen: string | null };
