@@ -1,8 +1,7 @@
 // Pantalla 03 · Ficha del libro (Bloque 3)
 // RF-03.1 Información · RF-03.2 Disponibilidad · RF-03.3 a RF-03.7 Acciones
 // RF-03.8 Lista de deseos · RF-03.9 Reseñas
-// MOCK: usa el libro real de /api/libros y completa lo demás con datos de prueba
-// hasta que Bloque 2 publique GET /api/libros/:id (contrato en packages/shared/src/cliente.ts).
+// Datos reales: GET /api/libros/:id (contrato en packages/shared/src/cliente.ts).
 import { Link, useParams } from 'react-router';
 import { useAlternarDeseo, useFicha } from '../../api/ficha';
 import { Etiqueta } from '../../ui/Etiqueta';

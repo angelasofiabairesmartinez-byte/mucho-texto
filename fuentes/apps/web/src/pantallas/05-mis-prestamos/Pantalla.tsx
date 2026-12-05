@@ -1,8 +1,8 @@
 // Pantalla 05 · Mis préstamos (Bloque 3)
 // RF-05.1 Indicador de límite · RF-05.2 Préstamos activos · RF-05.3 Renovar
 // RF-05.4 Historial · RF-05.5 Avisos
-// MOCK: datos de prueba hasta que Bloque 2 publique GET /api/mi-cuenta/prestamos
-// y POST /api/mi-cuenta/prestamos/:id/renovar (contrato en packages/shared/src/cuenta.ts).
+// Datos reales: GET /api/mi-cuenta/prestamos y POST /api/mi-cuenta/prestamos/:id/renovar
+// (dbo.sp_renovar_prestamo).
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { MisPrestamos as Datos } from '@muchotexto/shared';

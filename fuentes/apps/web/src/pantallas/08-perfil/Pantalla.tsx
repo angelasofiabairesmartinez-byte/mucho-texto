@@ -1,8 +1,7 @@
 // Pantalla 08 · Perfil y credencial QR (Bloque 3)
 // RF-08.1 Datos del cliente · RF-08.2 Credencial QR · RF-08.3 Resumen de cuenta
 // RF-08.4 Accesos · RF-08.5 Editar mis datos · RF-08.6 Cerrar sesión
-// MOCK: datos de prueba hasta que Bloque 2 publique GET y PATCH /api/mi-cuenta/perfil
-// (contrato en packages/shared/src/cuenta.ts).
+// Datos reales: GET y PATCH /api/mi-cuenta/perfil (los cambios quedan en historialcliente).
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { QRCodeSVG } from 'qrcode.react';
