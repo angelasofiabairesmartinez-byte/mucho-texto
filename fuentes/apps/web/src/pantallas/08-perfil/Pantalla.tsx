@@ -7,6 +7,7 @@ import { Link, useNavigate } from 'react-router';
 import { QRCodeSVG } from 'qrcode.react';
 import { qrCredencial, type PerfilCliente } from '@muchotexto/shared';
 import { usePerfil } from '../../api/cuenta';
+import { useSesion } from '../../auth/sesion';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
 import { Tarjeta } from '../../ui/Tarjeta';
@@ -44,12 +45,13 @@ export function Perfil() {
   const navegar = useNavigate();
   const [editando, setEditando] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
+  const sesion = useSesion();
 
   // RF-08.6 Cerrar sesión (Better Auth registra el LOGOUT en la bitácora).
   async function cerrarSesion() {
     setSaliendo(true);
     try {
-      await fetch('/api/auth/sign-out', { method: 'POST', credentials: 'include' });
+      await sesion.cerrarSesion();
     } finally {
       navegar('/');
     }
