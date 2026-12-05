@@ -15,6 +15,7 @@ fuentes/apps/api/src/generated/
 *.tsbuildinfo
 # Archivos generados por la app (audiolibros, subidas)
 almacen/
+!documentacion/diccionario-de-datos.pdf
 
 # El proyecto usa pnpm: no subir lockfiles de npm o yarn
 package-lock.json
