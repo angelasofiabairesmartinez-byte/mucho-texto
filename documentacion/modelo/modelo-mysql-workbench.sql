@@ -24,7 +24,7 @@ CREATE TABLE persona (
   genero CHAR(1) NULL COMMENT 'M: Masculino; F: Femenino',
   fecha_nacimiento DATE NULL COMMENT 'Fecha de nacimiento de la persona.',
   PRIMARY KEY (id),
-  UNIQUE INDEX UQ_persona_correo (correo),
+  UNIQUE INDEX UX_persona_correo (correo),
   CONSTRAINT CK_persona_genero CHECK (genero IS NULL OR genero IN ('M', 'F'))
 ) ENGINE = InnoDB COMMENT = 'Guarda los datos personales comunes de clientes, empleados y autores.';
 
@@ -34,6 +34,7 @@ CREATE TABLE empleado (
   fecha_contratacion DATE NOT NULL COMMENT 'Fecha en que comenzó la relación laboral del empleado.',
   persona_id INT NOT NULL COMMENT 'Identificador de la persona relacionada con este registro.',
   cargo_id INT NOT NULL COMMENT 'Identificador del cargo asignado al empleado.',
+  sucursal_id INT NULL COMMENT 'Sucursal donde trabaja el empleado (la llave foránea se crea en 014_sucursal.sql).',
   PRIMARY KEY (id),
   UNIQUE INDEX UQ_empleado_codigo_empleado (codigo_empleado),
   UNIQUE INDEX UQ_empleado_persona_id (persona_id),
@@ -225,7 +226,7 @@ CREATE TABLE edicion (
   idioma_id INT NOT NULL COMMENT 'Identificador del idioma de la edición.',
   formato_libro_id INT NOT NULL COMMENT 'Identificador del formato de la edición.',
   PRIMARY KEY (id),
-  UNIQUE INDEX UQ_edicion_isbn (isbn),
+  UNIQUE INDEX UX_edicion_isbn (isbn),
   CONSTRAINT fk_edicion_editorial FOREIGN KEY (editorial_id) REFERENCES editorial (id),
   CONSTRAINT fk_edicion_formato FOREIGN KEY (formato_libro_id) REFERENCES formatolibro (id),
   CONSTRAINT fk_edicion_idioma FOREIGN KEY (idioma_id) REFERENCES idioma (id)
@@ -467,6 +468,7 @@ CREATE TABLE librocategoria (
 CREATE TABLE movimientoinventario (
   id INT NOT NULL AUTO_INCREMENT COMMENT 'Identificador único del movimiento de inventario.',
   sucursal_id INT NOT NULL COMMENT 'Identificador de la sucursal donde ocurre el movimiento.',
+  libro_id INT NULL COMMENT 'Identificador del libro cuyo inventario se mueve.',
   ejemplar_id INT NULL COMMENT 'Identificador del ejemplar físico relacionado con el movimiento.',
   empleado_id INT NOT NULL COMMENT 'Identificador del empleado que registra el movimiento.',
   tipo_movimiento VARCHAR(30) NOT NULL COMMENT 'Tipo de movimiento realizado en el inventario.',
@@ -474,6 +476,7 @@ CREATE TABLE movimientoinventario (
   cantidad INT NOT NULL COMMENT 'Cantidad de ejemplares involucrados en el movimiento.',
   observacion VARCHAR(250) NULL COMMENT 'Observaciones adicionales sobre el movimiento.',
   PRIMARY KEY (id),
+  CONSTRAINT fk_movinventario_libro FOREIGN KEY (libro_id) REFERENCES libro (id),
   CONSTRAINT fk_movinventario_ejemplar FOREIGN KEY (ejemplar_id) REFERENCES ejemplar (id),
   CONSTRAINT fk_movinventario_empleado FOREIGN KEY (empleado_id) REFERENCES empleado (id),
   CONSTRAINT fk_movinventario_sucursal FOREIGN KEY (sucursal_id) REFERENCES sucursal (id)
@@ -652,6 +655,7 @@ CREATE TABLE auth_user (
   updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Fecha y hora de la última modificación.',
   usuarioId INT NULL COMMENT 'Usuario del sistema enlazado; de él se toman el rol y la persona.',
   PRIMARY KEY (id),
+  UNIQUE INDEX UX_auth_user_usuarioId (usuarioId),
   UNIQUE INDEX UQ_auth_user_email (email),
   CONSTRAINT fk_auth_user_usuario FOREIGN KEY (usuarioId) REFERENCES usuario (id)
 ) ENGINE = InnoDB COMMENT = 'Cuentas de inicio de sesión de Better Auth. Cada una puede enlazarse con un usuario del sistema.';
@@ -698,5 +702,7 @@ CREATE TABLE auth_verification (
   updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Fecha y hora de la última modificación.',
   PRIMARY KEY (id)
 ) ENGINE = InnoDB COMMENT = 'Códigos temporales de Better Auth: verificación de correo y estado del inicio con Google.';
+
+ALTER TABLE empleado ADD CONSTRAINT fk_empleado_sucursal FOREIGN KEY (sucursal_id) REFERENCES sucursal (id);
 
 SET FOREIGN_KEY_CHECKS = 1;

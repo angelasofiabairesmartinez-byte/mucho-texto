@@ -21,6 +21,7 @@ import { rutasLectura } from './modulos/lectura/lectura.rutas.js';
 import { rutasMostrador } from './modulos/mostrador/mostrador.rutas.js';
 import { rutasExistencias } from './modulos/existencias/existencias.rutas.js';
 import { rutasProveedores } from './modulos/proveedores/proveedores.rutas.js';
+import { rutasAdministracion } from './modulos/administracion/administracion.rutas.js';
 
 export const app = express();
 app.use(cors({ origin: [process.env.WEB_URL ?? 'http://localhost:5173', 'http://localhost:4173'], credentials: true }));
@@ -85,6 +86,7 @@ app.use('/api', rutasLectura);
 app.use('/api', rutasMostrador);
 app.use('/api', rutasExistencias);
 app.use('/api', rutasProveedores);
+app.use('/api', rutasAdministracion);
 
 // Swagger en /api/docs (después de registrar los módulos)
 app.get('/api/docs.json', (_req, res) => res.json(especificacion()));

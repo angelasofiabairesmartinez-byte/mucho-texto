@@ -21,8 +21,23 @@ const tipo = (t) =>
 
 const texto = (s) => s.replace(/'/g, "''");
 const tablas = [];
+const archivos = readdirSync(carpeta).filter((f) => /^\d{3}_.+\.sql$/.test(f) && !f.startsWith('000')).sort();
 
-for (const archivo of readdirSync(carpeta).filter((f) => /^\d{3}_.+\.sql$/.test(f) && !f.startsWith('000')).sort()) {
+// Lo que va fuera del CREATE TABLE: índices únicos filtrados (en MySQL un
+// UNIQUE ya acepta varios NULL) y llaves foráneas con ALTER TABLE.
+const unicos = {};
+const alteraciones = [];
+for (const archivo of archivos) {
+  const sql = readFileSync(path.join(carpeta, archivo), 'utf-8');
+  for (const u of sql.matchAll(/CREATE UNIQUE INDEX (\w+) ON dbo\.(\w+) \(([^)]+)\)/g)) {
+    (unicos[u[2]] ??= []).push(`  UNIQUE INDEX ${u[1]} (${u[3]})`);
+  }
+  for (const a of sql.matchAll(/ALTER TABLE dbo\.(\w+) ADD CONSTRAINT (\w+) FOREIGN KEY \(([^)]+)\) REFERENCES dbo\.(\w+) \(([^)]+)\)/g)) {
+    alteraciones.push(`ALTER TABLE ${a[1]} ADD CONSTRAINT ${a[2]} FOREIGN KEY (${a[3]}) REFERENCES ${a[4]} (${a[5]});`);
+  }
+}
+
+for (const archivo of archivos) {
   const sql = readFileSync(path.join(carpeta, archivo), 'utf-8');
   const m = /CREATE TABLE dbo\.(\w+) \(([\s\S]*?)\n\);/.exec(sql);
   if (!m) continue;
@@ -63,6 +78,8 @@ for (const archivo of readdirSync(carpeta).filter((f) => /^\d{3}_.+\.sql$/.test(
     if (comentarios[campo]) def += ` COMMENT '${texto(comentarios[campo])}'`;
     lineas.push(def);
   }
+  const pk = lineas.findIndex((l) => l.startsWith('  PRIMARY KEY'));
+  lineas.splice(pk + 1, 0, ...(unicos[nombre] ?? []));
   tablas.push(
     `CREATE TABLE ${nombre} (\n${lineas.join(',\n')}\n) ENGINE = InnoDB${comentarioTabla ? ` COMMENT = '${texto(comentarioTabla)}'` : ''};`,
   );
@@ -77,5 +94,6 @@ CREATE SCHEMA IF NOT EXISTS biblioteca_libreria DEFAULT CHARACTER SET utf8mb4;
 USE biblioteca_libreria;
 `;
 mkdirSync(path.dirname(salida), { recursive: true });
-writeFileSync(salida, `${cabecera}\n${tablas.join('\n\n')}\n\nSET FOREIGN_KEY_CHECKS = 1;\n`, 'utf-8');
+const extra = alteraciones.length ? `\n\n${alteraciones.join('\n')}` : '';
+writeFileSync(salida, `${cabecera}\n${tablas.join('\n\n')}${extra}\n\nSET FOREIGN_KEY_CHECKS = 1;\n`, 'utf-8');
 console.log(`${tablas.length} tablas → ${path.relative(raiz, salida)}`);

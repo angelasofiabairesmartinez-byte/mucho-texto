@@ -14,3 +14,4 @@ export * from './caja.js';
 export * from './avisos.js';
 export * from './compras-proveedores.js';
 export * from './lectura.js';
+export * from './administracion.js';
