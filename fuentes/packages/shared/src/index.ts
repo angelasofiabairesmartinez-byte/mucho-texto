@@ -13,4 +13,5 @@ export * from './audiolibros.js';
 export * from './caja.js';
 export * from './avisos.js';
 export * from './compras-proveedores.js';
+export * from './panel-reportes.js';
 export * from './lectura.js';
