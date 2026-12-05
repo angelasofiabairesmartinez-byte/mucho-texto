@@ -264,11 +264,13 @@ model empleado {
   fecha_contratacion   DateTime               @db.Date
   persona_id           Int                    @unique(map: "UQ_empleado_persona_id")
   cargo_id             Int
+  sucursal_id          Int?
   compraproveedor      compraproveedor[]
   credencial           credencial[]
   devolucion           devolucion[]
   cargo                cargo                  @relation(fields: [cargo_id], references: [id], onUpdate: NoAction, map: "fk_empleado_cargo")
   persona              persona                @relation(fields: [persona_id], references: [id], onUpdate: NoAction, map: "fk_empleado_persona")
+  sucursal             sucursal?              @relation(fields: [sucursal_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_empleado_sucursal")
   factura              factura[]
   historialcliente     historialcliente[]
   historialprestamo    historialprestamo[]
@@ -277,6 +279,7 @@ model empleado {
   prestamo             prestamo[]
 
   @@index([cargo_id], map: "IX_empleado_cargo_id")
+  @@index([sucursal_id], map: "IX_empleado_sucursal_id")
 }
 
 model estadoejemplar {
@@ -683,6 +686,7 @@ model sucursal {
   nombre               String                 @db.NVarChar(80)
   direccion            String                 @db.NVarChar(180)
   telefono             String?                @db.NVarChar(25)
+  empleado             empleado[]
   estante              estante[]
   inventariosucursal   inventariosucursal[]
   movimientoinventario movimientoinventario[]

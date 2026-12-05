@@ -14,3 +14,7 @@ EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Nombre con
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Dirección física o ubicación de contacto.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'sucursal', @level2type = N'COLUMN', @level2name = N'direccion';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Número telefónico de contacto.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'sucursal', @level2type = N'COLUMN', @level2name = N'telefono';
 GO
+
+-- empleado se crea antes que sucursal: su llave foránea a sucursal se agrega aquí.
+ALTER TABLE dbo.empleado ADD CONSTRAINT fk_empleado_sucursal FOREIGN KEY (sucursal_id) REFERENCES dbo.sucursal (id);
+GO

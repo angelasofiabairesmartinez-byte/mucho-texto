@@ -17,3 +17,6 @@ INSERT INTO dbo.sucursal (id, nombre, direccion, telefono) VALUES
   (14, N'Sucursal La Esperanza', N'Barrio El Centro, frente al parque central, La Esperanza', N'+504 2415-7508'),
   (15, N'Sucursal Catacamas', N'Barrio El Centro, frente al parque central, Catacamas', N'+504 2457-6696');
 SET IDENTITY_INSERT dbo.sucursal OFF;
+
+-- Sucursal de cada empleado (30 empleados en 15 sucursales, dos por sucursal)
+UPDATE dbo.empleado SET sucursal_id = ((id - 1) % 15) + 1;
