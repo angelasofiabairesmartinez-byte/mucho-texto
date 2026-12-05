@@ -79,3 +79,21 @@ export type EjemplarMostrador = {
     fecha_vencimiento: string;
   } | null;
 };
+
+// POST /api/prestamos/:prestamoId/renovar
+export const ParametroPrestamo = z.object({
+  prestamoId: z.coerce.number().int().positive(),
+});
+
+export type ParametroPrestamo =
+  z.infer<typeof ParametroPrestamo>;
+
+export const EsquemaPrestamoRenovado = z.object({
+  prestamo_id: z.number().int().positive(),
+  fecha_vencimiento: z.string(),
+  estado_prestamo_id: z.number().int(),
+  numero_renovaciones: z.number().int().nonnegative(),
+});
+
+export type ResultadoRenovacionPrestamo =
+  z.infer<typeof EsquemaPrestamoRenovado>;
