@@ -20,6 +20,7 @@
             destino no existe, 50008 Un traslado necesita una sucursal de
             destino distinta a la de origen, 50009 El ejemplar no existe
             o no pertenece al libro
+   Modificado: Ángela Baires, 2026-12-05 (guarda el libro_id del movimiento)
    ============================================================ */
 CREATE OR ALTER PROCEDURE dbo.sp_registrar_movimiento_inventario
     @sucursal_id INT,
@@ -119,8 +120,8 @@ BEGIN
                     THROW 50006, N'No hay existencias suficientes para la salida.', 1;
             END
 
-            INSERT INTO dbo.movimientoinventario (sucursal_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
-            VALUES (@sucursal_id, @ejemplar_id, @empleado_id, @tipo, @cantidad, @nota);
+            INSERT INTO dbo.movimientoinventario (sucursal_id, libro_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+            VALUES (@sucursal_id, @libro_id, @ejemplar_id, @empleado_id, @tipo, @cantidad, @nota);
             SET @movimiento_id = SCOPE_IDENTITY();
 
             -- Traslado: entrada en la sucursal de destino
@@ -137,8 +138,8 @@ BEGIN
                 SET cantidad_disponible = cantidad_disponible + @cantidad
                 WHERE sucursal_id = @sucursal_destino_id AND libro_id = @libro_id;
 
-                INSERT INTO dbo.movimientoinventario (sucursal_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
-                VALUES (@sucursal_destino_id, @ejemplar_id, @empleado_id, @tipo, @cantidad,
+                INSERT INTO dbo.movimientoinventario (sucursal_id, libro_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+                VALUES (@sucursal_destino_id, @libro_id, @ejemplar_id, @empleado_id, @tipo, @cantidad,
                         LEFT(CONCAT(N'Libro ', @libro_id, N': traslado desde sucursal ', @sucursal_id, @extra), 250));
             END
 

@@ -12,6 +12,7 @@
             50003 La sucursal no existe, 50004 Debe indicar al menos un
             libro, 50005 Uno de los libros no existe, 50006 La cantidad
             y el costo deben ser mayores a cero
+   Modificado: Ángela Baires, 2026-12-05 (guarda el libro_id del movimiento)
    ============================================================ */
 CREATE OR ALTER PROCEDURE dbo.sp_registrar_compra_proveedor
     @proveedor_id INT,
@@ -89,8 +90,8 @@ BEGIN
             WHERE NOT EXISTS (SELECT 1 FROM dbo.inventariosucursal i
                               WHERE i.sucursal_id = @sucursal_id AND i.libro_id = t.libro_id);
 
-            INSERT INTO dbo.movimientoinventario (sucursal_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
-            SELECT @sucursal_id, NULL, @empleado_id, N'ENTRADA', t.cantidad,
+            INSERT INTO dbo.movimientoinventario (sucursal_id, libro_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+            SELECT @sucursal_id, t.libro_id, NULL, @empleado_id, N'ENTRADA', t.cantidad,
                    CONCAT(N'Compra a proveedor ', @compra_id, N', libro ', t.libro_id)
             FROM (SELECT libro_id, SUM(cantidad) AS cantidad FROM @lineas GROUP BY libro_id) t;
         COMMIT TRANSACTION;

@@ -23,6 +23,7 @@
             50012 El canal no es válido, 50013 Una forma de pago no puede
             repetirse, 50014 Uno de los libros no tiene precio de venta,
             50015 El monto de cada pago debe ser mayor a cero
+   Modificado: Ángela Baires, 2026-12-05 (guarda el libro_id del movimiento)
    ============================================================ */
 CREATE OR ALTER PROCEDURE dbo.sp_registrar_venta
     @empleado_id INT,
@@ -201,8 +202,8 @@ BEGIN
             IF @filas <> (SELECT COUNT(DISTINCT libro_id) FROM @lineas)
                 THROW 50006, N'No hay existencias suficientes en la sucursal.', 1;
 
-            INSERT INTO dbo.movimientoinventario (sucursal_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
-            SELECT @sucursal_id, NULL, @empleado_id, N'SALIDA', t.pedido,
+            INSERT INTO dbo.movimientoinventario (sucursal_id, libro_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+            SELECT @sucursal_id, t.libro_id, NULL, @empleado_id, N'SALIDA', t.pedido,
                    CONCAT(N'Venta factura ', @factura_id, N', libro ', t.libro_id)
             FROM (SELECT libro_id, SUM(cantidad) AS pedido FROM @lineas GROUP BY libro_id) t;
         COMMIT TRANSACTION;

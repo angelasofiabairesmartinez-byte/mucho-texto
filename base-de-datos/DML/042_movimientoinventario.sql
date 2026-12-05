@@ -32,3 +32,10 @@ INSERT INTO dbo.movimientoinventario (id, sucursal_id, ejemplar_id, empleado_id,
   (29, 15, 15, 15, N'TRASLADO', '2026-07-21 11:43:56', 1, N'Movimiento de tipo traslado registrado.'),
   (30, 11, NULL, 3, N'TRASLADO', '2026-10-07 08:19:47', 46, N'Movimiento de tipo traslado registrado.');
 SET IDENTITY_INSERT dbo.movimientoinventario OFF;
+
+-- Libro de cada movimiento: el de su ejemplar; los que no tienen ejemplar se reparten entre los libros
+UPDATE m
+SET libro_id = e.libro_id
+FROM dbo.movimientoinventario m
+  INNER JOIN dbo.ejemplar e ON e.id = m.ejemplar_id;
+UPDATE dbo.movimientoinventario SET libro_id = ((id - 1) % 30) + 1 WHERE libro_id IS NULL;

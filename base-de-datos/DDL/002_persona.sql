@@ -8,11 +8,14 @@ CREATE TABLE dbo.persona (
     genero NCHAR(1) NULL,
     fecha_nacimiento DATE NULL,
     CONSTRAINT PK_persona PRIMARY KEY (id),
-    CONSTRAINT UQ_persona_correo UNIQUE (correo),
     CONSTRAINT CK_persona_genero CHECK (genero IS NULL OR genero IN (N'M', N'F'))
 );
 
 GO
+
+-- Único solo cuando hay correo: una restricción UNIQUE permite un solo NULL
+-- (los autores, por ejemplo, no tienen correo)
+CREATE UNIQUE INDEX UX_persona_correo ON dbo.persona (correo) WHERE correo IS NOT NULL;
 
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Guarda los datos personales comunes de clientes, empleados y autores.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'persona';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador único de la persona.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'persona', @level2type = N'COLUMN', @level2name = N'id';
