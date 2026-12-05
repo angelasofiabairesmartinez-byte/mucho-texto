@@ -2196,6 +2196,72 @@ GO
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Proveedores con la cantidad de compras, el total comprado y la fecha de la última compra.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'VIEW', @level1name = N'vw_proveedores';
 GO
 
+-- >>> Vistas/19_vw_usuarios.sql
+CREATE OR ALTER VIEW dbo.vw_usuarios
+AS
+SELECT
+    u.id                                    AS usuario_id,
+    u.nombre_usuario,
+    CONCAT_WS(' ', pe.nombre, pe.segundo_nombre, pe.apellido, pe.segundo_apellido) AS nombre_completo,
+    pe.correo,
+    u.rol_id,
+    r.nombre                                AS rol,
+    CASE WHEN em.id IS NOT NULL THEN N'EMPLEADO'
+         WHEN cl.id IS NOT NULL THEN N'CLIENTE'
+         ELSE N'OTRO' END                   AS tipo,
+    em.id                                   AS empleado_id,
+    em.codigo_empleado,
+    ca.nombre                               AS cargo,
+    su.nombre                               AS sucursal,
+    cl.id                                   AS cliente_id,
+    u.estado,
+    u.fecha_creacion,
+    ac.ultimo_acceso,
+    CASE WHEN au.id IS NULL THEN 0 ELSE 1 END AS tiene_acceso
+FROM dbo.usuario u
+INNER JOIN dbo.persona pe   ON pe.id = u.persona_id
+INNER JOIN dbo.rol r        ON r.id = u.rol_id
+LEFT JOIN dbo.empleado em   ON em.persona_id = pe.id
+LEFT JOIN dbo.cargo ca      ON ca.id = em.cargo_id
+LEFT JOIN dbo.sucursal su   ON su.id = em.sucursal_id
+LEFT JOIN dbo.cliente cl    ON cl.persona_id = pe.id
+LEFT JOIN dbo.auth_user au  ON au.usuarioId = u.id
+LEFT JOIN (
+    SELECT a.usuario_id, MAX(a.fecha_hora) AS ultimo_acceso
+    FROM dbo.auditoria a
+    WHERE a.accion = N'LOGIN'
+    GROUP BY a.usuario_id
+) ac ON ac.usuario_id = u.id;
+
+GO
+
+EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Usuarios con su persona, rol, tipo (empleado o cliente), cargo, sucursal, estado y último inicio de sesión.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'VIEW', @level1name = N'vw_usuarios';
+GO
+
+-- >>> Vistas/20_vw_bitacora.sql
+CREATE OR ALTER VIEW dbo.vw_bitacora
+AS
+SELECT
+    a.id                                    AS auditoria_id,
+    a.fecha_hora,
+    a.usuario_id,
+    u.nombre_usuario,
+    CONCAT_WS(' ', pe.nombre, pe.apellido)  AS usuario,
+    r.nombre                                AS rol,
+    a.accion,
+    a.tabla_afectada,
+    a.registro_id,
+    a.detalle
+FROM dbo.auditoria a
+LEFT JOIN dbo.usuario u  ON u.id = a.usuario_id
+LEFT JOIN dbo.persona pe ON pe.id = u.persona_id
+LEFT JOIN dbo.rol r      ON r.id = u.rol_id;
+
+GO
+
+EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Bitácora de auditoría con el nombre y el rol de quien hizo cada acción.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'VIEW', @level1name = N'vw_bitacora';
+GO
+
 -- >>> Funciones/fn_calcular_multa.sql
 /* ============================================================
    Función: dbo.fn_calcular_multa
@@ -2545,6 +2611,151 @@ BEGIN
 END
 GO
 
+-- >>> Procedimientos/sp_cambiar_estado_usuario.sql
+/* ============================================================
+   Procedimiento: dbo.sp_cambiar_estado_usuario
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Activa o desactiva un usuario (RF-21.4). Al desactivarlo
+                se cierran sus sesiones. No se puede desactivar a sí
+                mismo ni al último Administrador activo. Queda en la
+                bitácora.
+   Parámetros: @usuario_id, @estado (1 activo, 0 inactivo),
+               @usuario_admin_id (quien hace el cambio)
+   Devuelve: usuario_id, estado, sesiones_cerradas
+   Errores: 50001 El usuario no existe, 50002 El estado no es válido,
+            50003 No puede desactivar su propio usuario, 50004 Debe quedar
+            al menos un Administrador activo
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_cambiar_estado_usuario
+    @usuario_id INT,
+    @estado SMALLINT,
+    @usuario_admin_id INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @rol_admin_id INT = 1;
+    DECLARE @rol_id INT, @estado_actual SMALLINT, @sesiones INT = 0;
+
+    -- 1. Validaciones (antes de escribir nada)
+    SELECT @rol_id = u.rol_id, @estado_actual = u.estado FROM dbo.usuario u WHERE u.id = @usuario_id;
+
+    IF @rol_id IS NULL
+        THROW 50001, N'El usuario no existe.', 1;
+
+    IF @estado IS NULL OR @estado NOT IN (0, 1)
+        THROW 50002, N'El estado no es válido; use 1 (activo) o 0 (inactivo).', 1;
+
+    IF @estado = 0 AND @usuario_admin_id = @usuario_id
+        THROW 50003, N'No puede desactivar su propio usuario.', 1;
+
+    IF @estado = 0 AND @rol_id = @rol_admin_id
+       AND NOT EXISTS (SELECT 1 FROM dbo.usuario u WHERE u.rol_id = @rol_admin_id AND u.estado = 1 AND u.id <> @usuario_id)
+        THROW 50004, N'Debe quedar al menos un Administrador activo.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            UPDATE dbo.usuario SET estado = @estado WHERE id = @usuario_id;
+
+            IF @estado = 0
+            BEGIN
+                DELETE s
+                FROM dbo.auth_session s
+                  INNER JOIN dbo.auth_user au ON au.id = s.userId
+                WHERE au.usuarioId = @usuario_id;
+                SET @sesiones = @@ROWCOUNT;
+            END
+
+            IF @estado <> @estado_actual
+                INSERT INTO dbo.auditoria (usuario_id, accion, tabla_afectada, registro_id, detalle)
+                VALUES (@usuario_admin_id, N'UPDATE', N'usuario', CAST(@usuario_id AS NVARCHAR(100)),
+                        CASE WHEN @estado = 1 THEN N'Usuario activado' ELSE N'Usuario desactivado' END);
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @usuario_id AS usuario_id, @estado AS estado, @sesiones AS sesiones_cerradas;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_cambiar_rol_usuario.sql
+/* ============================================================
+   Procedimiento: dbo.sp_cambiar_rol_usuario
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Cambia el rol de un usuario empleado (RF-21.3). El rol
+                Cliente es solo para clientes, y siempre debe quedar al
+                menos un Administrador activo. Queda en la bitácora.
+   Parámetros: @usuario_id, @rol_id, @usuario_admin_id (quien hace el
+               cambio; no puede cambiarse su propio rol)
+   Devuelve: usuario_id, rol_id, rol
+   Errores: 50001 El usuario no existe, 50002 El rol no existe,
+            50003 Un cliente no puede tener un rol de empleado ni un
+            empleado el rol Cliente, 50004 No puede cambiar su propio rol,
+            50005 Debe quedar al menos un Administrador activo
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_cambiar_rol_usuario
+    @usuario_id INT,
+    @rol_id INT,
+    @usuario_admin_id INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @rol_admin_id INT = 1, @rol_cliente_id INT = 16;
+    DECLARE @rol_actual INT, @es_empleado BIT, @rol_anterior NVARCHAR(50), @rol_nuevo NVARCHAR(50);
+
+    -- 1. Validaciones (antes de escribir nada)
+    SELECT @rol_actual = u.rol_id,
+           @es_empleado = CASE WHEN EXISTS (SELECT 1 FROM dbo.empleado e WHERE e.persona_id = u.persona_id) THEN 1 ELSE 0 END
+    FROM dbo.usuario u
+    WHERE u.id = @usuario_id;
+
+    IF @rol_actual IS NULL
+        THROW 50001, N'El usuario no existe.', 1;
+
+    SELECT @rol_nuevo = r.nombre FROM dbo.rol r WHERE r.id = @rol_id;
+    IF @rol_nuevo IS NULL
+        THROW 50002, N'El rol no existe.', 1;
+
+    IF (@es_empleado = 1 AND @rol_id = @rol_cliente_id) OR (@es_empleado = 0 AND @rol_id <> @rol_cliente_id)
+        THROW 50003, N'Un cliente no puede tener un rol de empleado ni un empleado el rol Cliente.', 1;
+
+    IF @usuario_admin_id = @usuario_id AND @rol_id <> @rol_actual
+        THROW 50004, N'No puede cambiar su propio rol.', 1;
+
+    IF @rol_actual = @rol_admin_id AND @rol_id <> @rol_admin_id
+       AND NOT EXISTS (SELECT 1 FROM dbo.usuario u WHERE u.rol_id = @rol_admin_id AND u.estado = 1 AND u.id <> @usuario_id)
+        THROW 50005, N'Debe quedar al menos un Administrador activo.', 1;
+
+    SELECT @rol_anterior = r.nombre FROM dbo.rol r WHERE r.id = @rol_actual;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            UPDATE dbo.usuario SET rol_id = @rol_id WHERE id = @usuario_id;
+
+            INSERT INTO dbo.auditoria (usuario_id, accion, tabla_afectada, registro_id, detalle)
+            VALUES (@usuario_admin_id, N'UPDATE', N'usuario', CAST(@usuario_id AS NVARCHAR(100)),
+                    CONCAT(N'Cambio de rol: ', @rol_anterior, N' → ', @rol_nuevo));
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @usuario_id AS usuario_id, @rol_id AS rol_id, @rol_nuevo AS rol;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
 -- >>> Procedimientos/sp_cancelar_reserva.sql
 /* ============================================================
    Procedimiento: dbo.sp_cancelar_reserva
@@ -2684,6 +2895,97 @@ BEGIN
         -- 3. Resultado para la API
         SELECT @reserva_id AS reserva_id,
                @estado AS estado;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_crear_usuario_empleado.sql
+/* ============================================================
+   Procedimiento: dbo.sp_crear_usuario_empleado
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Registra un empleado con su usuario en una transacción
+                (RF-21.2): persona, teléfono, empleado (código EMP-###,
+                cargo y sucursal) y usuario con el rol elegido.
+   Parámetros: @nombre, @segundo_nombre, @apellido, @segundo_apellido,
+               @correo, @telefono, @tipo_telefono (P, L o F), @cargo_id,
+               @sucursal_id, @rol_id, @nombre_usuario, @contrasena_hash
+               (lo calcula la API), @fecha_contratacion (por defecto hoy)
+   Devuelve: empleado_id, codigo_empleado, persona_id, usuario_id
+   Errores: 50001 El correo ya está registrado, 50002 El cargo no existe,
+            50003 La sucursal no existe, 50004 El rol no existe o es el
+            rol Cliente, 50005 El nombre de usuario ya existe, 50006 El
+            tipo de teléfono no es válido
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_crear_usuario_empleado
+    @nombre NVARCHAR(60),
+    @segundo_nombre NVARCHAR(60) = NULL,
+    @apellido NVARCHAR(60),
+    @segundo_apellido NVARCHAR(60) = NULL,
+    @correo NVARCHAR(120),
+    @telefono NVARCHAR(25),
+    @tipo_telefono NVARCHAR(1),
+    @cargo_id INT,
+    @sucursal_id INT,
+    @rol_id INT,
+    @nombre_usuario NVARCHAR(50),
+    @contrasena_hash NVARCHAR(255),
+    @fecha_contratacion DATE = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @rol_cliente_id INT = 16;
+    DECLARE @persona_id INT, @empleado_id INT, @usuario_id INT;
+    DECLARE @codigo NVARCHAR(20);
+
+    -- 1. Validaciones (antes de escribir nada)
+    IF EXISTS (SELECT 1 FROM dbo.persona p WHERE p.correo = @correo)
+        THROW 50001, N'El correo ya está registrado.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.cargo c WHERE c.id = @cargo_id)
+        THROW 50002, N'El cargo no existe.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.sucursal s WHERE s.id = @sucursal_id)
+        THROW 50003, N'La sucursal no existe.', 1;
+
+    IF @rol_id = @rol_cliente_id OR NOT EXISTS (SELECT 1 FROM dbo.rol r WHERE r.id = @rol_id)
+        THROW 50004, N'El rol no existe o es el rol Cliente.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.usuario u WHERE u.nombre_usuario = @nombre_usuario)
+        THROW 50005, N'El nombre de usuario ya existe.', 1;
+
+    IF @tipo_telefono IS NULL OR @tipo_telefono NOT IN (N'P', N'L', N'F')
+        THROW 50006, N'El tipo de teléfono no es válido; use P, L o F.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            INSERT INTO dbo.persona (nombre, segundo_nombre, apellido, segundo_apellido, correo)
+            VALUES (@nombre, @segundo_nombre, @apellido, @segundo_apellido, @correo);
+            SET @persona_id = SCOPE_IDENTITY();
+
+            INSERT INTO dbo.telefono (numero, persona_id, tipo) VALUES (@telefono, @persona_id, @tipo_telefono);
+
+            -- Código consecutivo: EMP-001, EMP-002…
+            SELECT @codigo = CONCAT(N'EMP-', RIGHT(CONCAT(N'000', ISNULL(MAX(e.id), 0) + 1), 3))
+            FROM dbo.empleado e WITH (UPDLOCK, HOLDLOCK);
+
+            INSERT INTO dbo.empleado (codigo_empleado, fecha_contratacion, persona_id, cargo_id, sucursal_id)
+            VALUES (@codigo, ISNULL(@fecha_contratacion, CAST(GETDATE() AS DATE)), @persona_id, @cargo_id, @sucursal_id);
+            SET @empleado_id = SCOPE_IDENTITY();
+
+            INSERT INTO dbo.usuario (nombre_usuario, contrasena_hash, persona_id, rol_id)
+            VALUES (@nombre_usuario, @contrasena_hash, @persona_id, @rol_id);
+            SET @usuario_id = SCOPE_IDENTITY();
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @empleado_id AS empleado_id, @codigo AS codigo_empleado, @persona_id AS persona_id, @usuario_id AS usuario_id;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
@@ -3347,6 +3649,264 @@ BEGIN
 END
 GO
 
+-- >>> Procedimientos/sp_guardar_catalogo.sql
+/* ============================================================
+   Procedimiento: dbo.sp_guardar_catalogo
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Crea o edita un registro de los catálogos simples
+                (RF-22.4): categoría, editorial, idioma, formato de libro,
+                forma de pago o cargo. Cada uno es una tabla con nombre
+                único (categoría y cargo también tienen descripción).
+   Parámetros: @catalogo (categoria, editorial, idioma, formatolibro,
+               formapago o cargo), @id (NULL para crear), @nombre,
+               @descripcion (solo categoría y cargo)
+   Devuelve: catalogo, id
+   Errores: 50001 El catálogo no es válido, 50002 El registro no existe,
+            50003 El nombre es obligatorio, 50004 Ya existe un registro
+            con ese nombre
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_guardar_catalogo
+    @catalogo NVARCHAR(30),
+    @id INT = NULL,
+    @nombre NVARCHAR(100),
+    @descripcion NVARCHAR(200) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @existe BIT = 0, @repetido BIT = 0;
+    SET @nombre = LTRIM(RTRIM(@nombre));
+
+    -- 1. Validaciones (antes de escribir nada)
+    IF @catalogo IS NULL OR @catalogo NOT IN (N'categoria', N'editorial', N'idioma', N'formatolibro', N'formapago', N'cargo')
+        THROW 50001, N'El catálogo no es válido.', 1;
+
+    IF NULLIF(@nombre, N'') IS NULL
+        THROW 50003, N'El nombre es obligatorio.', 1;
+
+    -- Sin SQL dinámico: cada catálogo tiene su consulta
+    IF @catalogo = N'categoria'
+        SELECT @existe = IIF(EXISTS (SELECT 1 FROM dbo.categoria x WHERE x.id = @id), 1, 0),
+               @repetido = IIF(EXISTS (SELECT 1 FROM dbo.categoria x WHERE x.nombre = @nombre AND x.id <> ISNULL(@id, 0)), 1, 0);
+    ELSE IF @catalogo = N'editorial'
+        SELECT @existe = IIF(EXISTS (SELECT 1 FROM dbo.editorial x WHERE x.id = @id), 1, 0),
+               @repetido = IIF(EXISTS (SELECT 1 FROM dbo.editorial x WHERE x.nombre = @nombre AND x.id <> ISNULL(@id, 0)), 1, 0);
+    ELSE IF @catalogo = N'idioma'
+        SELECT @existe = IIF(EXISTS (SELECT 1 FROM dbo.idioma x WHERE x.id = @id), 1, 0),
+               @repetido = IIF(EXISTS (SELECT 1 FROM dbo.idioma x WHERE x.nombre = @nombre AND x.id <> ISNULL(@id, 0)), 1, 0);
+    ELSE IF @catalogo = N'formatolibro'
+        SELECT @existe = IIF(EXISTS (SELECT 1 FROM dbo.formatolibro x WHERE x.id = @id), 1, 0),
+               @repetido = IIF(EXISTS (SELECT 1 FROM dbo.formatolibro x WHERE x.nombre = @nombre AND x.id <> ISNULL(@id, 0)), 1, 0);
+    ELSE IF @catalogo = N'formapago'
+        SELECT @existe = IIF(EXISTS (SELECT 1 FROM dbo.formapago x WHERE x.id = @id), 1, 0),
+               @repetido = IIF(EXISTS (SELECT 1 FROM dbo.formapago x WHERE x.nombre = @nombre AND x.id <> ISNULL(@id, 0)), 1, 0);
+    ELSE
+        SELECT @existe = IIF(EXISTS (SELECT 1 FROM dbo.cargo x WHERE x.id = @id), 1, 0),
+               @repetido = IIF(EXISTS (SELECT 1 FROM dbo.cargo x WHERE x.nombre = @nombre AND x.id <> ISNULL(@id, 0)), 1, 0);
+
+    IF @id IS NOT NULL AND @existe = 0
+        THROW 50002, N'El registro no existe.', 1;
+
+    IF @repetido = 1
+        THROW 50004, N'Ya existe un registro con ese nombre.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            IF @catalogo = N'categoria'
+            BEGIN
+                IF @id IS NULL BEGIN INSERT INTO dbo.categoria (nombre, descripcion) VALUES (LEFT(@nombre, 80), @descripcion); SET @id = SCOPE_IDENTITY(); END
+                ELSE UPDATE dbo.categoria SET nombre = LEFT(@nombre, 80), descripcion = @descripcion WHERE id = @id;
+            END
+            ELSE IF @catalogo = N'editorial'
+            BEGIN
+                IF @id IS NULL BEGIN INSERT INTO dbo.editorial (nombre) VALUES (@nombre); SET @id = SCOPE_IDENTITY(); END
+                ELSE UPDATE dbo.editorial SET nombre = @nombre WHERE id = @id;
+            END
+            ELSE IF @catalogo = N'idioma'
+            BEGIN
+                IF @id IS NULL BEGIN INSERT INTO dbo.idioma (nombre) VALUES (LEFT(@nombre, 50)); SET @id = SCOPE_IDENTITY(); END
+                ELSE UPDATE dbo.idioma SET nombre = LEFT(@nombre, 50) WHERE id = @id;
+            END
+            ELSE IF @catalogo = N'formatolibro'
+            BEGIN
+                IF @id IS NULL BEGIN INSERT INTO dbo.formatolibro (nombre) VALUES (LEFT(@nombre, 40)); SET @id = SCOPE_IDENTITY(); END
+                ELSE UPDATE dbo.formatolibro SET nombre = LEFT(@nombre, 40) WHERE id = @id;
+            END
+            ELSE IF @catalogo = N'formapago'
+            BEGIN
+                IF @id IS NULL BEGIN INSERT INTO dbo.formapago (nombre) VALUES (LEFT(@nombre, 40)); SET @id = SCOPE_IDENTITY(); END
+                ELSE UPDATE dbo.formapago SET nombre = LEFT(@nombre, 40) WHERE id = @id;
+            END
+            ELSE
+            BEGIN
+                IF @id IS NULL BEGIN INSERT INTO dbo.cargo (nombre, descripcion) VALUES (LEFT(@nombre, 50), LEFT(@descripcion, 150)); SET @id = SCOPE_IDENTITY(); END
+                ELSE UPDATE dbo.cargo SET nombre = LEFT(@nombre, 50), descripcion = LEFT(@descripcion, 150) WHERE id = @id;
+            END
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @catalogo AS catalogo, @id AS id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_guardar_descuento.sql
+/* ============================================================
+   Procedimiento: dbo.sp_guardar_descuento
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Crea un descuento o edita uno existente (RF-22.2). Puede
+                ser para un tipo de cliente, para una categoría o general.
+                Para quitarlo de la venta se deja inactivo (estado 0): no
+                se borra porque las facturas lo usan.
+   Parámetros: @descuento_id (NULL para crear), @nombre, @descripcion,
+               @tipo_descuento (PORCENTAJE o MONTO_FIJO), @valor,
+               @fecha_inicio, @fecha_fin (opcional), @estado (1 o 0),
+               @tipo_cliente_id (opcional), @categoria_id (opcional)
+   Devuelve: descuento_id
+   Errores: 50001 El descuento no existe, 50002 El nombre es obligatorio,
+            50003 El tipo de descuento no es válido, 50004 El valor no es
+            válido (un porcentaje va de 0 a 100), 50005 La fecha final es
+            anterior a la inicial, 50006 El tipo de cliente o la categoría
+            no existen
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_guardar_descuento
+    @descuento_id INT = NULL,
+    @nombre NVARCHAR(80),
+    @descripcion NVARCHAR(250) = NULL,
+    @tipo_descuento NVARCHAR(20),
+    @valor DECIMAL(10,2),
+    @fecha_inicio DATE,
+    @fecha_fin DATE = NULL,
+    @estado SMALLINT = 1,
+    @tipo_cliente_id INT = NULL,
+    @categoria_id INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    SET @nombre = LTRIM(RTRIM(@nombre));
+
+    -- 1. Validaciones (antes de escribir nada)
+    IF @descuento_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.descuento d WHERE d.id = @descuento_id)
+        THROW 50001, N'El descuento no existe.', 1;
+
+    IF NULLIF(@nombre, N'') IS NULL
+        THROW 50002, N'El nombre es obligatorio.', 1;
+
+    IF @tipo_descuento IS NULL OR @tipo_descuento NOT IN (N'PORCENTAJE', N'MONTO_FIJO')
+        THROW 50003, N'El tipo de descuento no es válido; use PORCENTAJE o MONTO_FIJO.', 1;
+
+    IF @valor IS NULL OR @valor < 0 OR (@tipo_descuento = N'PORCENTAJE' AND @valor > 100)
+        THROW 50004, N'El valor no es válido (un porcentaje va de 0 a 100).', 1;
+
+    IF @fecha_fin < @fecha_inicio
+        THROW 50005, N'La fecha final es anterior a la inicial.', 1;
+
+    IF (@tipo_cliente_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.tipocliente tc WHERE tc.id = @tipo_cliente_id))
+       OR (@categoria_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.categoria c WHERE c.id = @categoria_id))
+        THROW 50006, N'El tipo de cliente o la categoría no existen.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            IF @descuento_id IS NULL
+            BEGIN
+                INSERT INTO dbo.descuento (nombre, descripcion, tipo_descuento, valor, fecha_inicio, fecha_fin, estado, tipo_cliente_id, categoria_id)
+                VALUES (@nombre, @descripcion, @tipo_descuento, @valor, @fecha_inicio, @fecha_fin, ISNULL(@estado, 1), @tipo_cliente_id, @categoria_id);
+                SET @descuento_id = SCOPE_IDENTITY();
+            END
+            ELSE
+                UPDATE dbo.descuento
+                SET nombre = @nombre, descripcion = @descripcion, tipo_descuento = @tipo_descuento, valor = @valor,
+                    fecha_inicio = @fecha_inicio, fecha_fin = @fecha_fin, estado = ISNULL(@estado, 1),
+                    tipo_cliente_id = @tipo_cliente_id, categoria_id = @categoria_id
+                WHERE id = @descuento_id;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @descuento_id AS descuento_id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_guardar_impuesto.sql
+/* ============================================================
+   Procedimiento: dbo.sp_guardar_impuesto
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Crea un impuesto o edita uno existente (RF-22.3). Para
+                dejar de usarlo se deja inactivo (estado 0): no se borra
+                porque las facturas lo usan.
+   Parámetros: @impuesto_id (NULL para crear), @nombre, @porcentaje
+               (0 a 100), @fecha_inicio, @fecha_fin (opcional), @estado
+   Devuelve: impuesto_id
+   Errores: 50001 El impuesto no existe, 50002 El nombre es obligatorio,
+            50003 El porcentaje debe estar entre 0 y 100, 50004 La fecha
+            final es anterior a la inicial
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_guardar_impuesto
+    @impuesto_id INT = NULL,
+    @nombre NVARCHAR(80),
+    @porcentaje DECIMAL(5,2),
+    @fecha_inicio DATE,
+    @fecha_fin DATE = NULL,
+    @estado SMALLINT = 1
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    SET @nombre = LTRIM(RTRIM(@nombre));
+
+    -- 1. Validaciones (antes de escribir nada)
+    IF @impuesto_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.impuesto i WHERE i.id = @impuesto_id)
+        THROW 50001, N'El impuesto no existe.', 1;
+
+    IF NULLIF(@nombre, N'') IS NULL
+        THROW 50002, N'El nombre es obligatorio.', 1;
+
+    IF @porcentaje IS NULL OR @porcentaje NOT BETWEEN 0 AND 100
+        THROW 50003, N'El porcentaje debe estar entre 0 y 100.', 1;
+
+    IF @fecha_fin < @fecha_inicio
+        THROW 50004, N'La fecha final es anterior a la inicial.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            IF @impuesto_id IS NULL
+            BEGIN
+                INSERT INTO dbo.impuesto (nombre, porcentaje, fecha_inicio, fecha_fin, estado)
+                VALUES (@nombre, @porcentaje, @fecha_inicio, @fecha_fin, ISNULL(@estado, 1));
+                SET @impuesto_id = SCOPE_IDENTITY();
+            END
+            ELSE
+                UPDATE dbo.impuesto
+                SET nombre = @nombre, porcentaje = @porcentaje, fecha_inicio = @fecha_inicio,
+                    fecha_fin = @fecha_fin, estado = ISNULL(@estado, 1)
+                WHERE id = @impuesto_id;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @impuesto_id AS impuesto_id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
 -- >>> Procedimientos/sp_guardar_progreso_lectura.sql
 /* ============================================================
    Procedimiento: dbo.sp_guardar_progreso_lectura
@@ -3425,6 +3985,136 @@ BEGIN
                @porcentaje AS porcentaje,
                @capitulo_numero AS capitulo_numero,
                @capitulo_titulo AS capitulo_titulo;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_guardar_sucursal.sql
+/* ============================================================
+   Procedimiento: dbo.sp_guardar_sucursal
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Crea una sucursal o edita una existente (RF-22.5). Una
+                sucursal nueva recibe un estante (EST-01) con un cubículo
+                (C-01) para poder ubicar sus primeros ejemplares.
+   Parámetros: @sucursal_id (NULL para crear), @nombre, @direccion, @telefono
+   Devuelve: sucursal_id
+   Errores: 50001 La sucursal no existe, 50002 El nombre y la dirección son
+            obligatorios, 50003 Ya existe una sucursal con ese nombre
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_guardar_sucursal
+    @sucursal_id INT = NULL,
+    @nombre NVARCHAR(80),
+    @direccion NVARCHAR(180),
+    @telefono NVARCHAR(25) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @estante_id INT;
+    SET @nombre = LTRIM(RTRIM(@nombre));
+    SET @direccion = LTRIM(RTRIM(@direccion));
+
+    -- 1. Validaciones (antes de escribir nada)
+    IF @sucursal_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.sucursal s WHERE s.id = @sucursal_id)
+        THROW 50001, N'La sucursal no existe.', 1;
+
+    IF NULLIF(@nombre, N'') IS NULL OR NULLIF(@direccion, N'') IS NULL
+        THROW 50002, N'El nombre y la dirección son obligatorios.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.sucursal s WHERE s.nombre = @nombre AND s.id <> ISNULL(@sucursal_id, 0))
+        THROW 50003, N'Ya existe una sucursal con ese nombre.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            IF @sucursal_id IS NULL
+            BEGIN
+                INSERT INTO dbo.sucursal (nombre, direccion, telefono)
+                VALUES (@nombre, @direccion, NULLIF(LTRIM(RTRIM(@telefono)), N''));
+                SET @sucursal_id = SCOPE_IDENTITY();
+
+                INSERT INTO dbo.estante (codigo, sucursal_id) VALUES (N'EST-01', @sucursal_id);
+                SET @estante_id = SCOPE_IDENTITY();
+                INSERT INTO dbo.cubiculo (codigo, estante_id) VALUES (N'C-01', @estante_id);
+            END
+            ELSE
+                UPDATE dbo.sucursal
+                SET nombre = @nombre, direccion = @direccion, telefono = NULLIF(LTRIM(RTRIM(@telefono)), N'')
+                WHERE id = @sucursal_id;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @sucursal_id AS sucursal_id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_guardar_tipo_cliente.sql
+/* ============================================================
+   Procedimiento: dbo.sp_guardar_tipo_cliente
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Crea un tipo de cliente o edita uno existente (RF-22.1),
+                con su límite de préstamos y de renovaciones.
+   Parámetros: @tipo_cliente_id (NULL para crear), @nombre, @descripcion,
+               @limite_prestamos (0 a 20), @limite_renovaciones (0 a 5)
+   Devuelve: tipo_cliente_id
+   Errores: 50001 El tipo de cliente no existe, 50002 El nombre es
+            obligatorio, 50003 Ya existe un tipo de cliente con ese
+            nombre, 50004 Los límites están fuera de rango
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_guardar_tipo_cliente
+    @tipo_cliente_id INT = NULL,
+    @nombre NVARCHAR(40),
+    @descripcion NVARCHAR(150) = NULL,
+    @limite_prestamos SMALLINT,
+    @limite_renovaciones SMALLINT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    SET @nombre = LTRIM(RTRIM(@nombre));
+
+    -- 1. Validaciones (antes de escribir nada)
+    IF @tipo_cliente_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.tipocliente tc WHERE tc.id = @tipo_cliente_id)
+        THROW 50001, N'El tipo de cliente no existe.', 1;
+
+    IF NULLIF(@nombre, N'') IS NULL
+        THROW 50002, N'El nombre es obligatorio.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.tipocliente tc WHERE tc.nombre = @nombre AND tc.id <> ISNULL(@tipo_cliente_id, 0))
+        THROW 50003, N'Ya existe un tipo de cliente con ese nombre.', 1;
+
+    IF @limite_prestamos NOT BETWEEN 0 AND 20 OR @limite_renovaciones NOT BETWEEN 0 AND 5
+        THROW 50004, N'Los límites están fuera de rango (préstamos de 0 a 20, renovaciones de 0 a 5).', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            IF @tipo_cliente_id IS NULL
+            BEGIN
+                INSERT INTO dbo.tipocliente (nombre, descripcion, limite_prestamos, limite_renovaciones)
+                VALUES (@nombre, @descripcion, @limite_prestamos, @limite_renovaciones);
+                SET @tipo_cliente_id = SCOPE_IDENTITY();
+            END
+            ELSE
+                UPDATE dbo.tipocliente
+                SET nombre = @nombre, descripcion = @descripcion,
+                    limite_prestamos = @limite_prestamos, limite_renovaciones = @limite_renovaciones
+                WHERE id = @tipo_cliente_id;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @tipo_cliente_id AS tipo_cliente_id;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
