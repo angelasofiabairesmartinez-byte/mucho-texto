@@ -8,8 +8,8 @@ SET NOCOUNT ON;
 IF (SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID(N'dbo')) < 57
     THROW 50900, N'PRUEBA FALLIDA: faltan tablas (se esperan 57).', 1;
 
-IF (SELECT COUNT(*) FROM sys.views WHERE schema_id = SCHEMA_ID(N'dbo')) < 16
-    THROW 50901, N'PRUEBA FALLIDA: faltan vistas (se esperan 16).', 1;
+IF (SELECT COUNT(*) FROM sys.views WHERE schema_id = SCHEMA_ID(N'dbo')) < 18
+    THROW 50901, N'PRUEBA FALLIDA: faltan vistas (se esperan 18).', 1;
 
 IF NOT EXISTS (SELECT 1 FROM dbo.vw_inventario_libros)
     THROW 50902, N'PRUEBA FALLIDA: vw_inventario_libros no devuelve filas.', 1;

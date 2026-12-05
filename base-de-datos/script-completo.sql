@@ -61,11 +61,14 @@ CREATE TABLE dbo.persona (
     genero NCHAR(1) NULL,
     fecha_nacimiento DATE NULL,
     CONSTRAINT PK_persona PRIMARY KEY (id),
-    CONSTRAINT UQ_persona_correo UNIQUE (correo),
     CONSTRAINT CK_persona_genero CHECK (genero IS NULL OR genero IN (N'M', N'F'))
 );
 
 GO
+
+-- Único solo cuando hay correo: una restricción UNIQUE permite un solo NULL
+-- (los autores, por ejemplo, no tienen correo)
+CREATE UNIQUE INDEX UX_persona_correo ON dbo.persona (correo) WHERE correo IS NOT NULL;
 
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Guarda los datos personales comunes de clientes, empleados y autores.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'persona';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador único de la persona.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'persona', @level2type = N'COLUMN', @level2name = N'id';
@@ -480,7 +483,6 @@ CREATE TABLE dbo.edicion (
     idioma_id INT NOT NULL,
     formato_libro_id INT NOT NULL,
     CONSTRAINT PK_edicion PRIMARY KEY (id),
-    CONSTRAINT UQ_edicion_isbn UNIQUE (isbn),
     CONSTRAINT fk_edicion_editorial FOREIGN KEY (editorial_id) REFERENCES dbo.editorial (id),
     CONSTRAINT fk_edicion_formato FOREIGN KEY (formato_libro_id) REFERENCES dbo.formatolibro (id),
     CONSTRAINT fk_edicion_idioma FOREIGN KEY (idioma_id) REFERENCES dbo.idioma (id)
@@ -488,6 +490,8 @@ CREATE TABLE dbo.edicion (
 
 GO
 
+-- Único solo cuando hay ISBN: una restricción UNIQUE permite un solo NULL
+CREATE UNIQUE INDEX UX_edicion_isbn ON dbo.edicion (isbn) WHERE isbn IS NOT NULL;
 CREATE INDEX IX_edicion_editorial_id ON dbo.edicion (editorial_id);
 CREATE INDEX IX_edicion_idioma_id ON dbo.edicion (idioma_id);
 CREATE INDEX IX_edicion_formato_libro_id ON dbo.edicion (formato_libro_id);
@@ -1005,6 +1009,7 @@ GO
 CREATE TABLE dbo.movimientoinventario (
     id INT IDENTITY(1,1) NOT NULL,
     sucursal_id INT NOT NULL,
+    libro_id INT NULL,
     ejemplar_id INT NULL,
     empleado_id INT NOT NULL,
     tipo_movimiento NVARCHAR(30) NOT NULL,
@@ -1012,6 +1017,7 @@ CREATE TABLE dbo.movimientoinventario (
     cantidad INT NOT NULL,
     observacion NVARCHAR(250) NULL,
     CONSTRAINT PK_movimientoinventario PRIMARY KEY (id),
+    CONSTRAINT fk_movinventario_libro FOREIGN KEY (libro_id) REFERENCES dbo.libro (id),
     CONSTRAINT fk_movinventario_ejemplar FOREIGN KEY (ejemplar_id) REFERENCES dbo.ejemplar (id),
     CONSTRAINT fk_movinventario_empleado FOREIGN KEY (empleado_id) REFERENCES dbo.empleado (id),
     CONSTRAINT fk_movinventario_sucursal FOREIGN KEY (sucursal_id) REFERENCES dbo.sucursal (id)
@@ -1020,11 +1026,13 @@ CREATE TABLE dbo.movimientoinventario (
 GO
 
 CREATE INDEX IX_movimientoinventario_sucursal_id ON dbo.movimientoinventario (sucursal_id);
+CREATE INDEX IX_movimientoinventario_libro_id ON dbo.movimientoinventario (libro_id);
 CREATE INDEX IX_movimientoinventario_ejemplar_id ON dbo.movimientoinventario (ejemplar_id);
 CREATE INDEX IX_movimientoinventario_empleado_id ON dbo.movimientoinventario (empleado_id);
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Registra entradas, salidas y ajustes de inventario.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'movimientoinventario';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador único del movimiento de inventario.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'movimientoinventario', @level2type = N'COLUMN', @level2name = N'id';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador de la sucursal donde ocurre el movimiento.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'movimientoinventario', @level2type = N'COLUMN', @level2name = N'sucursal_id';
+EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador del libro cuyo inventario se mueve.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'movimientoinventario', @level2type = N'COLUMN', @level2name = N'libro_id';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador del ejemplar físico relacionado con el movimiento.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'movimientoinventario', @level2type = N'COLUMN', @level2name = N'ejemplar_id';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador del empleado que registra el movimiento.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'movimientoinventario', @level2type = N'COLUMN', @level2name = N'empleado_id';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Tipo de movimiento realizado en el inventario.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'movimientoinventario', @level2type = N'COLUMN', @level2name = N'tipo_movimiento';
@@ -2129,6 +2137,65 @@ GO
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Ventas por mes separadas en tienda y en línea.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'VIEW', @level1name = N'vw_ventas_por_canal';
 GO
 
+-- >>> Vistas/17_vw_compras_proveedor.sql
+CREATE OR ALTER VIEW dbo.vw_compras_proveedor
+AS
+SELECT
+    c.id                                    AS compra_proveedor_id,
+    c.fecha_compra,
+    c.numero_factura,
+    c.proveedor_id,
+    pr.nombre                               AS proveedor,
+    c.empleado_id,
+    CONCAT_WS(' ', pe.nombre, pe.apellido)  AS empleado,
+    ISNULL(d.libros, 0)                     AS libros,
+    ISNULL(d.unidades, 0)                   AS unidades,
+    ISNULL(d.total, 0)                      AS total
+FROM dbo.compraproveedor c
+INNER JOIN dbo.proveedor pr ON pr.id = c.proveedor_id
+INNER JOIN dbo.empleado em  ON em.id = c.empleado_id
+INNER JOIN dbo.persona pe   ON pe.id = em.persona_id
+LEFT JOIN (
+    SELECT dc.compra_proveedor_id,
+           COUNT(*)                         AS libros,
+           SUM(dc.cantidad)                 AS unidades,
+           SUM(dc.cantidad * dc.costo_unitario) AS total
+    FROM dbo.detallecompra dc
+    GROUP BY dc.compra_proveedor_id
+) d ON d.compra_proveedor_id = c.id;
+
+GO
+
+EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Compras a proveedores con su total, libros, unidades y el empleado que las registró.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'VIEW', @level1name = N'vw_compras_proveedor';
+GO
+
+-- >>> Vistas/18_vw_proveedores.sql
+CREATE OR ALTER VIEW dbo.vw_proveedores
+AS
+SELECT
+    pr.id                                   AS proveedor_id,
+    pr.nombre,
+    pr.telefono,
+    pr.correo,
+    pr.direccion,
+    ISNULL(c.compras, 0)                    AS compras,
+    ISNULL(c.total_comprado, 0)             AS total_comprado,
+    c.ultima_compra
+FROM dbo.proveedor pr
+LEFT JOIN (
+    SELECT vc.proveedor_id,
+           COUNT(*)                         AS compras,
+           SUM(vc.total)                    AS total_comprado,
+           MAX(vc.fecha_compra)             AS ultima_compra
+    FROM dbo.vw_compras_proveedor vc
+    GROUP BY vc.proveedor_id
+) c ON c.proveedor_id = pr.id;
+
+GO
+
+EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Proveedores con la cantidad de compras, el total comprado y la fecha de la última compra.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'VIEW', @level1name = N'vw_proveedores';
+GO
+
 -- >>> Funciones/fn_calcular_multa.sql
 /* ============================================================
    Función: dbo.fn_calcular_multa
@@ -2338,6 +2405,143 @@ BEGIN
     WHERE c.id = @cliente_id;
 
     RETURN ISNULL(@resultado, 0);
+END
+GO
+
+-- >>> Procedimientos/sp_actualizar_incidencia.sql
+/* ============================================================
+   Procedimiento: dbo.sp_actualizar_incidencia
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Cambia el estado de una incidencia (RF-17.5): ABIERTA,
+                EN PROCESO o RESUELTA. Al resolverla guarda la fecha de
+                resolución. Una incidencia RESUELTA ya no cambia.
+   Parámetros: @incidencia_id, @estado
+   Devuelve: incidencia_id, estado, fecha_resolucion
+   Errores: 50001 La incidencia no existe, 50002 El estado no es válido,
+            50003 La incidencia ya está resuelta
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_actualizar_incidencia
+    @incidencia_id INT,
+    @estado NVARCHAR(30)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @estado_actual NVARCHAR(30);
+
+    -- 1. Validaciones (antes de escribir nada)
+    SELECT @estado_actual = i.estado FROM dbo.incidenciaejemplar i WHERE i.id = @incidencia_id;
+
+    IF @estado_actual IS NULL
+        THROW 50001, N'La incidencia no existe.', 1;
+
+    IF @estado IS NULL OR @estado NOT IN (N'ABIERTA', N'EN PROCESO', N'RESUELTA')
+        THROW 50002, N'El estado no es válido; use ABIERTA, EN PROCESO o RESUELTA.', 1;
+
+    IF @estado_actual = N'RESUELTA'
+        THROW 50003, N'La incidencia ya está resuelta.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            UPDATE dbo.incidenciaejemplar
+            SET estado = @estado,
+                fecha_resolucion = CASE WHEN @estado = N'RESUELTA' THEN GETDATE() ELSE NULL END
+            WHERE id = @incidencia_id;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT i.id AS incidencia_id, i.estado, i.fecha_resolucion
+        FROM dbo.incidenciaejemplar i
+        WHERE i.id = @incidencia_id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_cambiar_estado_ejemplar.sql
+/* ============================================================
+   Procedimiento: dbo.sp_cambiar_estado_ejemplar
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Cambia el estado de un ejemplar (RF-17.4), por ejemplo a
+                En reparación, Dañado o Descartado. Prestado y Reservado
+                los pone el sistema con los préstamos y las reservas, así
+                que no se eligen aquí. Si pasa de Disponible a Dañado (o al
+                revés), mueve la unidad entre disponibles y dañadas en las
+                existencias de su sucursal.
+   Parámetros: @ejemplar_id, @estado_ejemplar_id
+   Devuelve: ejemplar_id, estado_ejemplar_id, estado
+   Errores: 50001 El ejemplar no existe, 50002 El estado no existe,
+            50003 Prestado y Reservado no se eligen a mano, 50004 El
+            ejemplar está prestado, 50005 El ejemplar está apartado para
+            una reserva pendiente
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_cambiar_estado_ejemplar
+    @ejemplar_id INT,
+    @estado_ejemplar_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @disponible INT = 1, @prestado INT = 2, @reservado INT = 3, @danado INT = 5;
+    DECLARE @estado_actual INT, @libro_id INT, @sucursal_id INT;
+
+    -- 1. Validaciones (antes de escribir nada)
+    SELECT @estado_actual = e.estado_ejemplar_id, @libro_id = e.libro_id, @sucursal_id = es.sucursal_id
+    FROM dbo.ejemplar e
+      LEFT JOIN dbo.cubiculo cu ON cu.id = e.cubiculo_id
+      LEFT JOIN dbo.estante es ON es.id = cu.estante_id
+    WHERE e.id = @ejemplar_id;
+
+    IF @estado_actual IS NULL
+        THROW 50001, N'El ejemplar no existe.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.estadoejemplar ee WHERE ee.id = @estado_ejemplar_id)
+        THROW 50002, N'El estado no existe.', 1;
+
+    IF @estado_ejemplar_id IN (@prestado, @reservado) AND @estado_ejemplar_id <> @estado_actual
+        THROW 50003, N'Prestado y Reservado los pone el sistema con los préstamos y las reservas.', 1;
+
+    IF @estado_actual = @prestado AND @estado_ejemplar_id <> @prestado
+        THROW 50004, N'El ejemplar está prestado; registre su devolución primero.', 1;
+
+    IF @estado_actual = @reservado AND @estado_ejemplar_id <> @reservado
+       AND EXISTS (SELECT 1 FROM dbo.reserva r WHERE r.ejemplar_id = @ejemplar_id AND r.estado = N'PENDIENTE')
+        THROW 50005, N'El ejemplar está apartado para una reserva pendiente.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            UPDATE dbo.ejemplar SET estado_ejemplar_id = @estado_ejemplar_id WHERE id = @ejemplar_id;
+
+            IF @sucursal_id IS NOT NULL
+               AND ((@estado_actual = @disponible AND @estado_ejemplar_id = @danado)
+                    OR (@estado_actual = @danado AND @estado_ejemplar_id = @disponible))
+                UPDATE dbo.inventariosucursal
+                SET cantidad_disponible = CASE WHEN @estado_ejemplar_id = @danado
+                                               THEN IIF(cantidad_disponible > 0, cantidad_disponible - 1, 0)
+                                               ELSE cantidad_disponible + 1 END,
+                    cantidad_danada = CASE WHEN @estado_ejemplar_id = @danado
+                                           THEN cantidad_danada + 1
+                                           ELSE IIF(cantidad_danada > 0, cantidad_danada - 1, 0) END,
+                    fecha_actualizacion = GETDATE()
+                WHERE sucursal_id = @sucursal_id AND libro_id = @libro_id;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @ejemplar_id AS ejemplar_id, ee.id AS estado_ejemplar_id, ee.nombre AS estado
+        FROM dbo.estadoejemplar ee
+        WHERE ee.id = @estado_ejemplar_id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
 END
 GO
 
@@ -2627,6 +2831,196 @@ BEGIN
 END
 GO
 
+-- >>> Procedimientos/sp_editar_libro.sql
+/* ============================================================
+   Procedimiento: dbo.sp_editar_libro
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Edita un libro en una transacción (RF-17.2): su edición,
+                sus datos, su categoría y sus autores (reemplaza los
+                anteriores). Si un autor no existe, se crea (persona + autor).
+   Parámetros: @libro_id, @titulo, @descripcion, @autores (ej. N'Ana López, Juan Pérez'),
+               @categoria_id, @isbn, @numero_edicion, @anio_publicacion,
+               @editorial_id, @idioma_id, @formato_libro_id, @precio_venta,
+               @permite_digital (0 o 1)
+   Devuelve: libro_id, edicion_id
+   Errores: 50001 El título es obligatorio, 50002 La categoría no existe,
+            50003 La editorial, el idioma o el formato no existen,
+            50004 El ISBN ya está registrado, 50005 El precio no puede ser
+            negativo, 50006 Cada autor debe tener nombre y apellido,
+            50007 El libro no existe
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_editar_libro
+    @libro_id INT,
+    @titulo NVARCHAR(180),
+    @descripcion NVARCHAR(MAX) = NULL,
+    @autores NVARCHAR(300),
+    @categoria_id INT,
+    @isbn NVARCHAR(20) = NULL,
+    @numero_edicion NVARCHAR(30) = NULL,
+    @anio_publicacion NUMERIC(4,0) = NULL,
+    @editorial_id INT,
+    @idioma_id INT,
+    @formato_libro_id INT,
+    @precio_venta DECIMAL(10,2) = NULL,
+    @permite_digital SMALLINT = 0
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @edicion_id INT;
+    DECLARE @autores_t TABLE (orden INT, nombre_completo NVARCHAR(150), autor_id INT NULL);
+    SET @isbn = NULLIF(LTRIM(RTRIM(@isbn)), N'');
+
+    -- 1. Validaciones (antes de escribir nada)
+    SELECT @edicion_id = l.edicion_id FROM dbo.libro l WHERE l.id = @libro_id;
+
+    IF @edicion_id IS NULL
+        THROW 50007, N'El libro no existe.', 1;
+
+    IF NULLIF(LTRIM(RTRIM(@titulo)), N'') IS NULL
+        THROW 50001, N'El título es obligatorio.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.categoria c WHERE c.id = @categoria_id)
+        THROW 50002, N'La categoría no existe.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.editorial e WHERE e.id = @editorial_id)
+       OR NOT EXISTS (SELECT 1 FROM dbo.idioma i WHERE i.id = @idioma_id)
+       OR NOT EXISTS (SELECT 1 FROM dbo.formatolibro f WHERE f.id = @formato_libro_id)
+        THROW 50003, N'La editorial, el idioma o el formato no existen.', 1;
+
+    IF @isbn IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.edicion ed WHERE ed.isbn = @isbn AND ed.id <> @edicion_id)
+        THROW 50004, N'El ISBN ya está registrado.', 1;
+
+    IF @precio_venta < 0
+        THROW 50005, N'El precio no puede ser negativo.', 1;
+
+    -- Autores en el orden escrito, sin repetir
+    INSERT INTO @autores_t (orden, nombre_completo)
+    SELECT MIN(s.ordinal), LTRIM(RTRIM(s.value))
+    FROM STRING_SPLIT(@autores, N',', 1) s
+    WHERE LTRIM(RTRIM(s.value)) <> N''
+    GROUP BY LTRIM(RTRIM(s.value));
+
+    IF NOT EXISTS (SELECT 1 FROM @autores_t)
+       OR EXISTS (SELECT 1 FROM @autores_t t WHERE CHARINDEX(N' ', t.nombre_completo) = 0)
+        THROW 50006, N'Cada autor debe tener nombre y apellido.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            UPDATE dbo.edicion
+            SET numero_edicion = @numero_edicion,
+                anio_publicacion = @anio_publicacion,
+                isbn = @isbn,
+                editorial_id = @editorial_id,
+                idioma_id = @idioma_id,
+                formato_libro_id = @formato_libro_id
+            WHERE id = @edicion_id;
+
+            UPDATE dbo.libro
+            SET titulo = LTRIM(RTRIM(@titulo)),
+                descripcion = @descripcion,
+                precio_venta = @precio_venta,
+                permite_digital = ISNULL(@permite_digital, 0)
+            WHERE id = @libro_id;
+
+            DELETE FROM dbo.librocategoria WHERE libro_id = @libro_id;
+            INSERT INTO dbo.librocategoria (libro_id, categoria_id) VALUES (@libro_id, @categoria_id);
+
+            DELETE FROM dbo.libroautor WHERE libro_id = @libro_id;
+
+            -- Autores que ya existen (por nombre completo)
+            UPDATE t
+            SET autor_id = x.autor_id
+            FROM @autores_t t
+              CROSS APPLY (SELECT TOP (1) a.id AS autor_id
+                           FROM dbo.autor a
+                             INNER JOIN dbo.persona p ON p.id = a.persona_id
+                           WHERE CONCAT_WS(N' ', p.nombre, p.segundo_nombre, p.apellido, p.segundo_apellido) = t.nombre_completo
+                           ORDER BY a.id) x;
+
+            -- Autores nuevos: la primera palabra es el nombre y el resto el apellido
+            DECLARE @orden INT, @nombre NVARCHAR(150), @persona_id INT;
+            WHILE EXISTS (SELECT 1 FROM @autores_t WHERE autor_id IS NULL)
+            BEGIN
+                SELECT TOP (1) @orden = t.orden, @nombre = t.nombre_completo FROM @autores_t t WHERE t.autor_id IS NULL ORDER BY t.orden;
+                INSERT INTO dbo.persona (nombre, apellido)
+                VALUES (LEFT(@nombre, CHARINDEX(N' ', @nombre) - 1), LEFT(LTRIM(SUBSTRING(@nombre, CHARINDEX(N' ', @nombre) + 1, 150)), 60));
+                SET @persona_id = SCOPE_IDENTITY();
+                INSERT INTO dbo.autor (fecha_registro, persona_id) VALUES (CAST(GETDATE() AS DATE), @persona_id);
+                UPDATE @autores_t SET autor_id = SCOPE_IDENTITY() WHERE orden = @orden;
+            END
+
+            INSERT INTO dbo.libroautor (libro_id, autor_id, orden_autoria)
+            SELECT @libro_id, t.autor_id, ROW_NUMBER() OVER (ORDER BY t.orden)
+            FROM (SELECT autor_id, MIN(orden) AS orden FROM @autores_t GROUP BY autor_id) t;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @libro_id AS libro_id, @edicion_id AS edicion_id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_editar_proveedor.sql
+/* ============================================================
+   Procedimiento: dbo.sp_editar_proveedor
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Edita los datos de un proveedor (RF-19.1).
+   Parámetros: @proveedor_id, @nombre, @telefono, @correo, @direccion
+   Devuelve: proveedor_id
+   Errores: 50001 El nombre es obligatorio, 50002 Ya existe un proveedor
+            con ese nombre, 50003 El proveedor no existe
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_editar_proveedor
+    @proveedor_id INT,
+    @nombre NVARCHAR(100),
+    @telefono NVARCHAR(25) = NULL,
+    @correo NVARCHAR(120) = NULL,
+    @direccion NVARCHAR(180) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    SET @nombre = LTRIM(RTRIM(@nombre));
+
+    -- 1. Validaciones (antes de escribir nada)
+    IF NOT EXISTS (SELECT 1 FROM dbo.proveedor p WHERE p.id = @proveedor_id)
+        THROW 50003, N'El proveedor no existe.', 1;
+
+    IF NULLIF(@nombre, N'') IS NULL
+        THROW 50001, N'El nombre es obligatorio.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.proveedor p WHERE p.nombre = @nombre AND p.id <> @proveedor_id)
+        THROW 50002, N'Ya existe un proveedor con ese nombre.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            UPDATE dbo.proveedor
+            SET nombre = @nombre,
+                telefono = NULLIF(LTRIM(RTRIM(@telefono)), N''),
+                correo = NULLIF(LTRIM(RTRIM(@correo)), N''),
+                direccion = NULLIF(LTRIM(RTRIM(@direccion)), N'')
+            WHERE id = @proveedor_id;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @proveedor_id AS proveedor_id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
 -- >>> Procedimientos/sp_eliminar_cliente.sql
 /* ============================================================
    Procedimiento: dbo.sp_eliminar_cliente
@@ -2709,6 +3103,115 @@ BEGIN
         SELECT @cliente_id AS cliente_id,
                @usuario_desactivado AS usuario_desactivado,
                @credenciales AS credenciales_suspendidas;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_eliminar_libro.sql
+/* ============================================================
+   Procedimiento: dbo.sp_eliminar_libro
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Elimina un libro que se registró por error (RF-17.2).
+                Solo se puede si no tiene ejemplares, existencias ni
+                historial (ventas, compras, movimientos, reservas o
+                recurso digital); así no se pierde ningún registro.
+                Borra también su edición si ningún otro libro la usa.
+   Parámetros: @libro_id
+   Devuelve: libro_id
+   Errores: 50001 El libro no existe, 50002 El libro tiene ejemplares
+            registrados, 50003 El libro tiene existencias en alguna
+            sucursal, 50004 El libro tiene historial y no se puede borrar
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_eliminar_libro
+    @libro_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @edicion_id INT;
+
+    -- 1. Validaciones (antes de escribir nada)
+    SELECT @edicion_id = l.edicion_id FROM dbo.libro l WHERE l.id = @libro_id;
+
+    IF @edicion_id IS NULL
+        THROW 50001, N'El libro no existe.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.ejemplar e WHERE e.libro_id = @libro_id)
+        THROW 50002, N'El libro tiene ejemplares registrados; cambie su estado a Descartado en lugar de borrarlo.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.inventariosucursal i
+               WHERE i.libro_id = @libro_id AND i.cantidad_disponible + i.cantidad_danada + i.cantidad_reservada > 0)
+        THROW 50003, N'El libro tiene existencias en alguna sucursal; registre su salida primero.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.detallefactura df WHERE df.libro_id = @libro_id)
+       OR EXISTS (SELECT 1 FROM dbo.detallecompra dc WHERE dc.libro_id = @libro_id)
+       OR EXISTS (SELECT 1 FROM dbo.movimientoinventario m WHERE m.libro_id = @libro_id)
+       OR EXISTS (SELECT 1 FROM dbo.reserva r WHERE r.libro_id = @libro_id)
+       OR EXISTS (SELECT 1 FROM dbo.recursodigital rd WHERE rd.libro_id = @libro_id)
+        THROW 50004, N'El libro tiene historial (ventas, compras, movimientos, reservas o versión digital) y no se puede borrar.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            DELETE FROM dbo.listadeseo WHERE libro_id = @libro_id;
+            DELETE FROM dbo.resenalibro WHERE libro_id = @libro_id;
+            DELETE FROM dbo.inventariosucursal WHERE libro_id = @libro_id;
+            DELETE FROM dbo.librocategoria WHERE libro_id = @libro_id;
+            DELETE FROM dbo.libroautor WHERE libro_id = @libro_id;
+            DELETE FROM dbo.libro WHERE id = @libro_id;
+
+            IF NOT EXISTS (SELECT 1 FROM dbo.libro l WHERE l.edicion_id = @edicion_id)
+                DELETE FROM dbo.edicion WHERE id = @edicion_id;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @libro_id AS libro_id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_eliminar_proveedor.sql
+/* ============================================================
+   Procedimiento: dbo.sp_eliminar_proveedor
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Elimina un proveedor que no tiene compras (RF-19.1). Si ya
+                se le compró, no se borra para no perder el historial.
+   Parámetros: @proveedor_id
+   Devuelve: proveedor_id
+   Errores: 50001 El proveedor no existe, 50002 El proveedor tiene compras
+            registradas
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_eliminar_proveedor
+    @proveedor_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    -- 1. Validaciones (antes de escribir nada)
+    IF NOT EXISTS (SELECT 1 FROM dbo.proveedor p WHERE p.id = @proveedor_id)
+        THROW 50001, N'El proveedor no existe.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.compraproveedor c WHERE c.proveedor_id = @proveedor_id)
+        THROW 50002, N'El proveedor tiene compras registradas; no se puede borrar para no perder el historial.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            DELETE FROM dbo.proveedor WHERE id = @proveedor_id;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @proveedor_id AS proveedor_id;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
@@ -3341,6 +3844,7 @@ GO
             50003 La sucursal no existe, 50004 Debe indicar al menos un
             libro, 50005 Uno de los libros no existe, 50006 La cantidad
             y el costo deben ser mayores a cero
+   Modificado: Ángela Baires, 2026-12-05 (guarda el libro_id del movimiento)
    ============================================================ */
 CREATE OR ALTER PROCEDURE dbo.sp_registrar_compra_proveedor
     @proveedor_id INT,
@@ -3418,8 +3922,8 @@ BEGIN
             WHERE NOT EXISTS (SELECT 1 FROM dbo.inventariosucursal i
                               WHERE i.sucursal_id = @sucursal_id AND i.libro_id = t.libro_id);
 
-            INSERT INTO dbo.movimientoinventario (sucursal_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
-            SELECT @sucursal_id, NULL, @empleado_id, N'ENTRADA', t.cantidad,
+            INSERT INTO dbo.movimientoinventario (sucursal_id, libro_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+            SELECT @sucursal_id, t.libro_id, NULL, @empleado_id, N'ENTRADA', t.cantidad,
                    CONCAT(N'Compra a proveedor ', @compra_id, N', libro ', t.libro_id)
             FROM (SELECT libro_id, SUM(cantidad) AS cantidad FROM @lineas GROUP BY libro_id) t;
         COMMIT TRANSACTION;
@@ -3611,6 +4115,275 @@ BEGIN
 END
 GO
 
+-- >>> Procedimientos/sp_registrar_ejemplar.sql
+/* ============================================================
+   Procedimiento: dbo.sp_registrar_ejemplar
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Registra un ejemplar físico de un libro en una sucursal
+                (RF-17.4). Queda Disponible en el cubículo indicado (o en
+                el primero de la sucursal), suma 1 a las existencias de la
+                sucursal y deja un movimiento ENTRADA.
+   Parámetros: @libro_id, @sucursal_id, @empleado_id, @codigo_barras,
+               @ubicacion (código del cubículo, ej. N'C-04', o
+               N'EST-04 · C-04'; opcional), @precio_adquisicion (opcional)
+   Devuelve: ejemplar_id, cantidad_disponible (existencia en la sucursal)
+   Errores: 50001 El libro no existe, 50002 La sucursal no existe,
+            50003 El empleado no existe, 50004 Ya existe un ejemplar con
+            ese código de barras, 50005 La ubicación no existe en la
+            sucursal, 50006 La sucursal no tiene estantes, 50007 El precio
+            no puede ser negativo
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_registrar_ejemplar
+    @libro_id INT,
+    @sucursal_id INT,
+    @empleado_id INT,
+    @codigo_barras NVARCHAR(40),
+    @ubicacion NVARCHAR(40) = NULL,
+    @precio_adquisicion DECIMAL(10,2) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @cubiculo_id INT;
+    DECLARE @ejemplar_id INT;
+    DECLARE @estado_disponible INT = 1;
+    SET @ubicacion = NULLIF(LTRIM(RTRIM(@ubicacion)), N'');
+
+    -- 1. Validaciones (antes de escribir nada)
+    IF NOT EXISTS (SELECT 1 FROM dbo.libro l WHERE l.id = @libro_id)
+        THROW 50001, N'El libro no existe.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.sucursal s WHERE s.id = @sucursal_id)
+        THROW 50002, N'La sucursal no existe.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.empleado e WHERE e.id = @empleado_id)
+        THROW 50003, N'El empleado no existe.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.ejemplar e WHERE e.codigo_barras = @codigo_barras)
+        THROW 50004, N'Ya existe un ejemplar con ese código de barras.', 1;
+
+    IF @precio_adquisicion < 0
+        THROW 50007, N'El precio no puede ser negativo.', 1;
+
+    -- Cubículo: el que se escribió (código del cubículo o "estante · cubículo") o el primero de la sucursal
+    SELECT TOP (1) @cubiculo_id = cu.id
+    FROM dbo.cubiculo cu
+      INNER JOIN dbo.estante es ON es.id = cu.estante_id
+    WHERE es.sucursal_id = @sucursal_id
+      AND (@ubicacion IS NULL
+           OR cu.codigo = @ubicacion
+           OR CONCAT(es.codigo, N' · ', cu.codigo) = @ubicacion)
+    ORDER BY es.codigo, cu.codigo;
+
+    IF @cubiculo_id IS NULL AND @ubicacion IS NOT NULL
+        THROW 50005, N'La ubicación no existe en la sucursal; use el código del cubículo (ej. C-04).', 1;
+
+    IF @cubiculo_id IS NULL
+        THROW 50006, N'La sucursal no tiene estantes para ubicar el ejemplar.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            INSERT INTO dbo.ejemplar (codigo_barras, fecha_adquisicion, precio_adquisicion, libro_id, cubiculo_id, estado_ejemplar_id)
+            VALUES (@codigo_barras, CAST(GETDATE() AS DATE), @precio_adquisicion, @libro_id, @cubiculo_id, @estado_disponible);
+            SET @ejemplar_id = SCOPE_IDENTITY();
+
+            UPDATE dbo.inventariosucursal
+            SET cantidad_disponible = cantidad_disponible + 1, fecha_actualizacion = GETDATE()
+            WHERE sucursal_id = @sucursal_id AND libro_id = @libro_id;
+
+            IF @@ROWCOUNT = 0
+                INSERT INTO dbo.inventariosucursal (sucursal_id, libro_id, cantidad_disponible)
+                VALUES (@sucursal_id, @libro_id, 1);
+
+            INSERT INTO dbo.movimientoinventario (sucursal_id, libro_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+            VALUES (@sucursal_id, @libro_id, @ejemplar_id, @empleado_id, N'ENTRADA', 1, CONCAT(N'Ejemplar nuevo ', @codigo_barras));
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @ejemplar_id AS ejemplar_id, i.cantidad_disponible
+        FROM dbo.inventariosucursal i
+        WHERE i.sucursal_id = @sucursal_id AND i.libro_id = @libro_id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_registrar_incidencia.sql
+/* ============================================================
+   Procedimiento: dbo.sp_registrar_incidencia
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Reporta una incidencia de un ejemplar (RF-17.5): daño,
+                humedad, pérdida, etiqueta u otro. Queda ABIERTA.
+   Parámetros: @ejemplar_id, @empleado_id, @tipo_incidencia, @descripcion
+   Devuelve: incidencia_id
+   Errores: 50001 El ejemplar no existe, 50002 El empleado no existe,
+            50003 Escriba el tipo y la descripción de la incidencia
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_registrar_incidencia
+    @ejemplar_id INT,
+    @empleado_id INT,
+    @tipo_incidencia NVARCHAR(40),
+    @descripcion NVARCHAR(250)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @incidencia_id INT;
+
+    -- 1. Validaciones (antes de escribir nada)
+    IF NOT EXISTS (SELECT 1 FROM dbo.ejemplar e WHERE e.id = @ejemplar_id)
+        THROW 50001, N'El ejemplar no existe.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.empleado e WHERE e.id = @empleado_id)
+        THROW 50002, N'El empleado no existe.', 1;
+
+    IF NULLIF(LTRIM(RTRIM(@tipo_incidencia)), N'') IS NULL OR NULLIF(LTRIM(RTRIM(@descripcion)), N'') IS NULL
+        THROW 50003, N'Escriba el tipo y la descripción de la incidencia.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            INSERT INTO dbo.incidenciaejemplar (ejemplar_id, empleado_id, tipo_incidencia, descripcion, estado)
+            VALUES (@ejemplar_id, @empleado_id, LTRIM(RTRIM(@tipo_incidencia)), LTRIM(RTRIM(@descripcion)), N'ABIERTA');
+            SET @incidencia_id = SCOPE_IDENTITY();
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @incidencia_id AS incidencia_id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_registrar_libro.sql
+/* ============================================================
+   Procedimiento: dbo.sp_registrar_libro
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Registra un libro nuevo en una transacción (RF-17.1):
+                edición, libro, su categoría y sus autores. Los autores
+                llegan separados por coma; si un autor no existe, se crea
+                (persona + autor).
+   Parámetros: @titulo, @descripcion, @autores (ej. N'Ana López, Juan Pérez'),
+               @categoria_id, @isbn, @numero_edicion, @anio_publicacion,
+               @editorial_id, @idioma_id, @formato_libro_id, @precio_venta,
+               @permite_digital (0 o 1)
+   Devuelve: libro_id, edicion_id
+   Errores: 50001 El título es obligatorio, 50002 La categoría no existe,
+            50003 La editorial, el idioma o el formato no existen,
+            50004 El ISBN ya está registrado, 50005 El precio no puede ser
+            negativo, 50006 Cada autor debe tener nombre y apellido
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_registrar_libro
+    @titulo NVARCHAR(180),
+    @descripcion NVARCHAR(MAX) = NULL,
+    @autores NVARCHAR(300),
+    @categoria_id INT,
+    @isbn NVARCHAR(20) = NULL,
+    @numero_edicion NVARCHAR(30) = NULL,
+    @anio_publicacion NUMERIC(4,0) = NULL,
+    @editorial_id INT,
+    @idioma_id INT,
+    @formato_libro_id INT,
+    @precio_venta DECIMAL(10,2) = NULL,
+    @permite_digital SMALLINT = 0
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @edicion_id INT;
+    DECLARE @libro_id INT;
+    DECLARE @autores_t TABLE (orden INT, nombre_completo NVARCHAR(150), autor_id INT NULL);
+    SET @isbn = NULLIF(LTRIM(RTRIM(@isbn)), N'');
+
+    -- 1. Validaciones (antes de escribir nada)
+    IF NULLIF(LTRIM(RTRIM(@titulo)), N'') IS NULL
+        THROW 50001, N'El título es obligatorio.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.categoria c WHERE c.id = @categoria_id)
+        THROW 50002, N'La categoría no existe.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.editorial e WHERE e.id = @editorial_id)
+       OR NOT EXISTS (SELECT 1 FROM dbo.idioma i WHERE i.id = @idioma_id)
+       OR NOT EXISTS (SELECT 1 FROM dbo.formatolibro f WHERE f.id = @formato_libro_id)
+        THROW 50003, N'La editorial, el idioma o el formato no existen.', 1;
+
+    IF @isbn IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.edicion ed WHERE ed.isbn = @isbn)
+        THROW 50004, N'El ISBN ya está registrado.', 1;
+
+    IF @precio_venta < 0
+        THROW 50005, N'El precio no puede ser negativo.', 1;
+
+    -- Autores en el orden escrito, sin repetir
+    INSERT INTO @autores_t (orden, nombre_completo)
+    SELECT MIN(s.ordinal), LTRIM(RTRIM(s.value))
+    FROM STRING_SPLIT(@autores, N',', 1) s
+    WHERE LTRIM(RTRIM(s.value)) <> N''
+    GROUP BY LTRIM(RTRIM(s.value));
+
+    IF NOT EXISTS (SELECT 1 FROM @autores_t)
+       OR EXISTS (SELECT 1 FROM @autores_t t WHERE CHARINDEX(N' ', t.nombre_completo) = 0)
+        THROW 50006, N'Cada autor debe tener nombre y apellido.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            INSERT INTO dbo.edicion (numero_edicion, anio_publicacion, isbn, editorial_id, idioma_id, formato_libro_id)
+            VALUES (@numero_edicion, @anio_publicacion, @isbn, @editorial_id, @idioma_id, @formato_libro_id);
+            SET @edicion_id = SCOPE_IDENTITY();
+
+            INSERT INTO dbo.libro (titulo, descripcion, edicion_id, precio_venta, permite_digital)
+            VALUES (LTRIM(RTRIM(@titulo)), @descripcion, @edicion_id, @precio_venta, ISNULL(@permite_digital, 0));
+            SET @libro_id = SCOPE_IDENTITY();
+
+            INSERT INTO dbo.librocategoria (libro_id, categoria_id) VALUES (@libro_id, @categoria_id);
+
+            -- Autores que ya existen (por nombre completo)
+            UPDATE t
+            SET autor_id = x.autor_id
+            FROM @autores_t t
+              CROSS APPLY (SELECT TOP (1) a.id AS autor_id
+                           FROM dbo.autor a
+                             INNER JOIN dbo.persona p ON p.id = a.persona_id
+                           WHERE CONCAT_WS(N' ', p.nombre, p.segundo_nombre, p.apellido, p.segundo_apellido) = t.nombre_completo
+                           ORDER BY a.id) x;
+
+            -- Autores nuevos: la primera palabra es el nombre y el resto el apellido
+            DECLARE @orden INT, @nombre NVARCHAR(150), @persona_id INT;
+            WHILE EXISTS (SELECT 1 FROM @autores_t WHERE autor_id IS NULL)
+            BEGIN
+                SELECT TOP (1) @orden = t.orden, @nombre = t.nombre_completo FROM @autores_t t WHERE t.autor_id IS NULL ORDER BY t.orden;
+                INSERT INTO dbo.persona (nombre, apellido)
+                VALUES (LEFT(@nombre, CHARINDEX(N' ', @nombre) - 1), LEFT(LTRIM(SUBSTRING(@nombre, CHARINDEX(N' ', @nombre) + 1, 150)), 60));
+                SET @persona_id = SCOPE_IDENTITY();
+                INSERT INTO dbo.autor (fecha_registro, persona_id) VALUES (CAST(GETDATE() AS DATE), @persona_id);
+                UPDATE @autores_t SET autor_id = SCOPE_IDENTITY() WHERE orden = @orden;
+            END
+
+            INSERT INTO dbo.libroautor (libro_id, autor_id, orden_autoria)
+            SELECT @libro_id, t.autor_id, ROW_NUMBER() OVER (ORDER BY t.orden)
+            FROM (SELECT autor_id, MIN(orden) AS orden FROM @autores_t GROUP BY autor_id) t;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @libro_id AS libro_id, @edicion_id AS edicion_id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
 -- >>> Procedimientos/sp_registrar_movimiento_inventario.sql
 /* ============================================================
    Procedimiento: dbo.sp_registrar_movimiento_inventario
@@ -3634,6 +4407,7 @@ GO
             destino no existe, 50008 Un traslado necesita una sucursal de
             destino distinta a la de origen, 50009 El ejemplar no existe
             o no pertenece al libro
+   Modificado: Ángela Baires, 2026-12-05 (guarda el libro_id del movimiento)
    ============================================================ */
 CREATE OR ALTER PROCEDURE dbo.sp_registrar_movimiento_inventario
     @sucursal_id INT,
@@ -3733,8 +4507,8 @@ BEGIN
                     THROW 50006, N'No hay existencias suficientes para la salida.', 1;
             END
 
-            INSERT INTO dbo.movimientoinventario (sucursal_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
-            VALUES (@sucursal_id, @ejemplar_id, @empleado_id, @tipo, @cantidad, @nota);
+            INSERT INTO dbo.movimientoinventario (sucursal_id, libro_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+            VALUES (@sucursal_id, @libro_id, @ejemplar_id, @empleado_id, @tipo, @cantidad, @nota);
             SET @movimiento_id = SCOPE_IDENTITY();
 
             -- Traslado: entrada en la sucursal de destino
@@ -3751,8 +4525,8 @@ BEGIN
                 SET cantidad_disponible = cantidad_disponible + @cantidad
                 WHERE sucursal_id = @sucursal_destino_id AND libro_id = @libro_id;
 
-                INSERT INTO dbo.movimientoinventario (sucursal_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
-                VALUES (@sucursal_destino_id, @ejemplar_id, @empleado_id, @tipo, @cantidad,
+                INSERT INTO dbo.movimientoinventario (sucursal_id, libro_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+                VALUES (@sucursal_destino_id, @libro_id, @ejemplar_id, @empleado_id, @tipo, @cantidad,
                         LEFT(CONCAT(N'Libro ', @libro_id, N': traslado desde sucursal ', @sucursal_id, @extra), 250));
             END
 
@@ -4011,6 +4785,54 @@ BEGIN
 END
 GO
 
+-- >>> Procedimientos/sp_registrar_proveedor.sql
+/* ============================================================
+   Procedimiento: dbo.sp_registrar_proveedor
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Registra un proveedor (RF-19.1).
+   Parámetros: @nombre, @telefono, @correo, @direccion (opcionales los tres)
+   Devuelve: proveedor_id
+   Errores: 50001 El nombre es obligatorio, 50002 Ya existe un proveedor
+            con ese nombre
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_registrar_proveedor
+    @nombre NVARCHAR(100),
+    @telefono NVARCHAR(25) = NULL,
+    @correo NVARCHAR(120) = NULL,
+    @direccion NVARCHAR(180) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @proveedor_id INT;
+    SET @nombre = LTRIM(RTRIM(@nombre));
+
+    -- 1. Validaciones (antes de escribir nada)
+    IF NULLIF(@nombre, N'') IS NULL
+        THROW 50001, N'El nombre es obligatorio.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.proveedor p WHERE p.nombre = @nombre)
+        THROW 50002, N'Ya existe un proveedor con ese nombre.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            INSERT INTO dbo.proveedor (nombre, telefono, correo, direccion)
+            VALUES (@nombre, NULLIF(LTRIM(RTRIM(@telefono)), N''), NULLIF(LTRIM(RTRIM(@correo)), N''), NULLIF(LTRIM(RTRIM(@direccion)), N''));
+            SET @proveedor_id = SCOPE_IDENTITY();
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @proveedor_id AS proveedor_id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
 -- >>> Procedimientos/sp_registrar_venta.sql
 /* ============================================================
    Procedimiento: dbo.sp_registrar_venta
@@ -4037,6 +4859,7 @@ GO
             50012 El canal no es válido, 50013 Una forma de pago no puede
             repetirse, 50014 Uno de los libros no tiene precio de venta,
             50015 El monto de cada pago debe ser mayor a cero
+   Modificado: Ángela Baires, 2026-12-05 (guarda el libro_id del movimiento)
    ============================================================ */
 CREATE OR ALTER PROCEDURE dbo.sp_registrar_venta
     @empleado_id INT,
@@ -4215,8 +5038,8 @@ BEGIN
             IF @filas <> (SELECT COUNT(DISTINCT libro_id) FROM @lineas)
                 THROW 50006, N'No hay existencias suficientes en la sucursal.', 1;
 
-            INSERT INTO dbo.movimientoinventario (sucursal_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
-            SELECT @sucursal_id, NULL, @empleado_id, N'SALIDA', t.pedido,
+            INSERT INTO dbo.movimientoinventario (sucursal_id, libro_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+            SELECT @sucursal_id, t.libro_id, NULL, @empleado_id, N'SALIDA', t.pedido,
                    CONCAT(N'Venta factura ', @factura_id, N', libro ', t.libro_id)
             FROM (SELECT libro_id, SUM(cantidad) AS pedido FROM @lineas GROUP BY libro_id) t;
         COMMIT TRANSACTION;
@@ -5953,6 +6776,13 @@ INSERT INTO dbo.movimientoinventario (id, sucursal_id, ejemplar_id, empleado_id,
   (29, 15, 15, 15, N'TRASLADO', '2026-07-21 11:43:56', 1, N'Movimiento de tipo traslado registrado.'),
   (30, 11, NULL, 3, N'TRASLADO', '2026-10-07 08:19:47', 46, N'Movimiento de tipo traslado registrado.');
 SET IDENTITY_INSERT dbo.movimientoinventario OFF;
+
+-- Libro de cada movimiento: el de su ejemplar; los que no tienen ejemplar se reparten entre los libros
+UPDATE m
+SET libro_id = e.libro_id
+FROM dbo.movimientoinventario m
+  INNER JOIN dbo.ejemplar e ON e.id = m.ejemplar_id;
+UPDATE dbo.movimientoinventario SET libro_id = ((id - 1) % 30) + 1 WHERE libro_id IS NULL;
 GO
 
 -- >>> DML/043_multa.sql
