@@ -15,6 +15,7 @@ type Recurso = Datos['recursos'][number];
 type Pestana = 'leyendo' | 'audio' | 'terminados';
 
 const duracion = (segundos: number) => {
+  if (segundos < 60) return `${Math.max(0, Math.round(segundos))} s`;
   const h = Math.floor(segundos / 3600);
   const m = Math.round((segundos % 3600) / 60);
   return h > 0 ? `${h} h ${m} min` : `${m} min`;
@@ -44,7 +45,7 @@ function TarjetaRecurso({ r }: { r: Recurso }) {
         </div>
         <p className="text-xs text-stone-500">{avance(r)}</p>
       </div>
-      <span aria-hidden className="self-center text-xl">{r.tipo === 'T' ? '›' : '▶'}</span>
+      <span aria-hidden className="self-center text-xl">{r.tipo === 'T' ? '›' : '▶\uFE0E'}</span>
     </Link>
   );
 }
@@ -109,18 +110,21 @@ export function MiBiblioteca() {
         </section>
       )}
 
-      {/* RF-09.5 Disponibles en digital (escritorio) */}
+      {/* RF-09.5 Disponibles en digital */}
       {disponibles.length > 0 && (
-        <Tarjeta titulo="Disponibles en digital" className="hidden md:block">
+        <Tarjeta titulo="Disponibles en digital">
           <ul className="grid grid-cols-3 gap-4 lg:grid-cols-5 xl:grid-cols-6">
             {disponibles.map((l) => (
-              <li key={l.libro_id}>
+              <li key={l.libro_id} className="space-y-1">
                 <Link to={`/libros/${l.libro_id}`} className="block space-y-1 hover:underline">
                   <Portada titulo={l.titulo} className="aspect-[2/3] w-full max-w-36 text-xl" />
                   <p className="text-sm font-medium leading-tight">{l.titulo}</p>
                   <p className="text-xs text-stone-500">{l.autores ?? 'Autor desconocido'}</p>
-                  <p className="text-xs text-stone-600">{[l.tiene_texto && 'eBook', l.tiene_audio && 'Audio'].filter(Boolean).join(' · ')}</p>
                 </Link>
+                <div className="flex gap-3 text-xs">
+                  {l.recurso_texto_id && <Link to={`/leer/${l.recurso_texto_id}`} className="underline">📖 Leer</Link>}
+                  {l.recurso_audio_id && <Link to={`/escuchar/${l.recurso_audio_id}`} className="underline">🎧 Escuchar</Link>}
+                </div>
               </li>
             ))}
           </ul>

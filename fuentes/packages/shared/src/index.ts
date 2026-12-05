@@ -1,5 +1,6 @@
 ﻿export * from './respuesta.js';
 export * from './catalogo.js';
+export * from './inventario.js';
 export * from './cliente.js';
 export * from './prestamos.js';
 export * from './cuenta.js';
@@ -8,3 +9,4 @@ export * from './ventas.js';
 export * from './inicio-empleado.js';
 export * from './clientes-mostrador.js';
 export * from './caja.js';
+export * from './audiolibros.js';
