@@ -6,12 +6,13 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { RUTA_ARCHIVOS_AUDIO, nombreVoz, type Escucha, type MiBiblioteca, type GenerarAudiolibro, type PanelDigital, type TrabajoAudiolibro } from '@muchotexto/shared';
+import { ALMACEN } from '../../compartido/almacen.js';
 import { prisma } from '../../compartido/db.js';
 import { ErrorApp } from '../../compartido/errores.js';
 import { codificarMp3, narrar } from './voz.js';
 
 // Carpeta donde se guardan los MP3 (no se sube al repo).
-export const CARPETA_AUDIO = path.resolve(process.env.ALMACEN_DIR ?? path.join(process.cwd(), '../../../almacen'), 'audiolibros');
+export const CARPETA_AUDIO = path.join(ALMACEN, 'audiolibros');
 
 type Pedido = { capitulos: { titulo: string; texto: string }[]; reemplazar: boolean; voz: string; velocidad: number };
 

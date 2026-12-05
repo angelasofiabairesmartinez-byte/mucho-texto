@@ -1,5 +1,5 @@
 // Pantalla 20 · Biblioteca digital (Bloque 3, Administrador)
-// RF-20.1 Libros con derechos digitales · RF-20.3 Generar audiolibro con IA
+// RF-20.1 Libros con derechos digitales · RF-20.2 Subir o reemplazar texto · RF-20.3 Generar audiolibro con IA
 // RF-20.4 Progreso de generación · RF-20.5 Retirar contenido · RF-20.6 Indicadores
 import { useState } from 'react';
 import { nombreVoz, type PanelDigital } from '@muchotexto/shared';
@@ -8,6 +8,7 @@ import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { GenerarAudio } from './GenerarAudio';
+import { SubirTexto } from './SubirTexto';
 
 type Libro = PanelDigital['libros'][number];
 
@@ -17,6 +18,7 @@ export function BibliotecaDigital() {
   const panel = usePanelDigital();
   const retirar = useRetirarRecurso();
   const [elegido, setElegido] = useState<Libro | null>(null);
+  const [paraTexto, setParaTexto] = useState<Libro | null>(null);
   const [confirmar, setConfirmar] = useState<number | null>(null);
   const [buscar, setBuscar] = useState('');
 
@@ -63,6 +65,7 @@ export function BibliotecaDigital() {
       </section>
 
       {elegido && <GenerarAudio key={elegido.libro_id} libro={elegido} alCerrar={() => setElegido(null)} />}
+      {paraTexto && <SubirTexto key={paraTexto.libro_id} libro={paraTexto} alCerrar={() => setParaTexto(null)} />}
       {retirar.isError && <Mensaje tipo="error">{retirar.error.message}</Mensaje>}
 
       {/* RF-20.1 Libros con derechos digitales */}
@@ -114,7 +117,10 @@ export function BibliotecaDigital() {
                   </td>
                   <td className="py-2 pr-3">{l.lectores}</td>
                   <td className="space-y-1 py-2">
-                    <button type="button" className="block underline disabled:text-stone-400" disabled={!!elegido} onClick={() => setElegido(l)}>
+                    <button type="button" className="block underline disabled:text-stone-400" disabled={!!paraTexto || !!elegido} onClick={() => setParaTexto(l)}>
+                      {l.texto?.activo ? 'Reemplazar texto' : 'Subir texto'}
+                    </button>
+                    <button type="button" className="block underline disabled:text-stone-400" disabled={!!elegido || !!paraTexto} onClick={() => setElegido(l)}>
                       {l.audio?.activo ? 'Reemplazar audio' : 'Generar audio con IA'}
                     </button>
                     {l.audio?.activo && <div>{botonRetirar(l.audio.recurso_id, 'audio')}</div>}

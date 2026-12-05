@@ -218,6 +218,8 @@ export type Lectura = {
   autores: string | null;
   total_paginas: number;
   posicion_actual: number;
+  // false si el libro todavía no tiene su texto cargado (se sube en la pantalla 20)
+  texto_disponible: boolean;
   capitulos: { numero: number; titulo: string; posicion_inicio: number }[];
   notas: NotaLectura[];
 };
