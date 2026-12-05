@@ -68,7 +68,7 @@ export const EsquemaReservaCreada = z.object({
 
 export type ReservaCreada = z.infer<typeof EsquemaReservaCreada>;
 
-// PUT / DELETE /api/clientes/yo/deseos/:libroId · RF-03.8
+// PUT / DELETE /api/mi-cuenta/deseos/:libroId · RF-03.8
 export type EstadoDeseo = { en_lista_deseos: boolean };
 
 // POST /api/libros/:id/resenas · RF-03.9
@@ -379,3 +379,23 @@ export const CompletarRegistroCliente = z.object({
 export type CompletarRegistroCliente = z.infer<
   typeof CompletarRegistroCliente
 >;
+
+// POST /api/mi-cuenta/multas/:multaId/pagos
+export const ParametroPagoMulta = z.object({
+  multaId: z.coerce.number().int().positive(),
+});
+export type ParametroPagoMulta = z.infer<typeof ParametroPagoMulta>;
+
+export const RegistrarPagoMulta = z.object({
+  monto: z.number().positive(),
+  formaPagoId: z.number().int().positive(),
+});
+export type RegistrarPagoMulta = z.infer<typeof RegistrarPagoMulta>;
+
+export const EsquemaPagoMultaRegistrado = z.object({
+  pago_multa_id: z.number().int().positive(),
+  saldo_pendiente: z.number().nonnegative(),
+  estado_multa: z.enum(['PENDIENTE', 'PAGADA']),
+});
+export type PagoMultaRegistrado =
+  z.infer<typeof EsquemaPagoMultaRegistrado>;

@@ -3,9 +3,18 @@ import { NavLink, Outlet, useNavigate } from 'react-router';
 import { menu } from './menu';
 import { useSesion } from '../auth/sesion';
 import { Boton } from '../ui/Boton';
+import { useNoLeidas } from '../api/avisos';
 export function Layout() {
   const sesion = useSesion();
   const navigate = useNavigate();
+  // RF-07.1 Avisos sin leer junto a "Notificaciones" (solo clientes).
+  const noLeidas = useNoLeidas(sesion.rol === 'Cliente').data?.no_leidas ?? 0;
+  const contador = (ruta: string) =>
+    ruta === '/notificaciones' && noLeidas > 0 ? (
+      <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-white" aria-label={`${noLeidas} sin leer`}>
+        {noLeidas > 99 ? '99+' : noLeidas}
+      </span>
+    ) : null;
 
   const visibles = menu.filter(
     (m) =>
@@ -56,6 +65,7 @@ export function Layout() {
             >
               <span className="mr-2 text-stone-400">{m.numero}</span>
               {m.etiqueta}
+              {contador(m.ruta)}
             </NavLink>
           ))}
         </nav>
@@ -74,6 +84,7 @@ export function Layout() {
             className="flex-1 px-2 py-3 text-center text-xs"
           >
             {m.etiqueta}
+            {contador(m.ruta)}
           </NavLink>
         ))}
       </nav>

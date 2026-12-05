@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   CrearResena,
   EstadoDeseo,
+  LibroDeseado,
   LibroFicha,
   LibroResumen,
   ReservaCreada,
@@ -18,7 +19,6 @@ import { simular } from './simular';
 // Para conectarlo: queryFn: () => pedir<LibroFicha>(`/libros/${id}`)
 // ============================================================
 const estadoDePrueba = {
-  deseos: new Set<number>([2]),
   resenas: new Map<number, LibroFicha['resenas']['lista']>(),
   solicitados: new Set<number>(),
   reservados: new Set<number>(),
@@ -38,6 +38,8 @@ async function fichaDePrueba(id: number): Promise<LibroFicha> {
   const promedio = resenas.length ? resenas.reduce((s, r) => s + r.calificacion, 0) / resenas.length : null;
   const limiteAlcanzado = estadoDePrueba.prestamosActivos >= estadoDePrueba.limite;
   const disponibles = Number(libro.ejemplares_disponibles);
+  // Lista de deseos real (si la sesión no es de cliente, queda vacía).
+  const deseos = await pedir<LibroDeseado[]>('/mi-cuenta/deseos').catch(() => [] as LibroDeseado[]);
   return simular({
     ...libro,
     descripcion: 'Descripción de prueba: la ruta /api/libros/:id traerá la descripción real.',
@@ -60,7 +62,7 @@ async function fichaDePrueba(id: number): Promise<LibroFicha> {
       limite_prestamos: estadoDePrueba.limite,
       puede_prestar: !limiteAlcanzado,
       motivo_bloqueo: limiteAlcanzado ? 'Límite de préstamos alcanzado. Devuelve un libro para solicitar otro.' : null,
-      en_lista_deseos: estadoDePrueba.deseos.has(id),
+      en_lista_deseos: deseos.some((d) => d.libro_id === id),
       ya_reseno: resenas.some((r) => r.cliente === 'Tú'),
       reserva_pendiente: estadoDePrueba.reservados.has(id),
     },
@@ -105,16 +107,16 @@ export function useReservar(id: number) {
   });
 }
 
-// MOCK · PUT/DELETE /api/clientes/yo/deseos/:libroId (RF-03.8)
+// RF-03.8 Lista de deseos: PUT / DELETE /api/mi-cuenta/deseos/:libroId (real)
 export function useAlternarDeseo(id: number) {
   const invalidar = useInvalidarFicha(id);
+  const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (agregar: boolean): Promise<EstadoDeseo> => {
-      if (agregar) estadoDePrueba.deseos.add(id);
-      else estadoDePrueba.deseos.delete(id);
-      return simular({ en_lista_deseos: agregar }, 150);
+    mutationFn: (agregar: boolean) => pedir<EstadoDeseo>(`/mi-cuenta/deseos/${id}`, { method: agregar ? 'PUT' : 'DELETE' }),
+    onSuccess: () => {
+      invalidar();
+      qc.invalidateQueries({ queryKey: ['mi-cuenta', 'deseos'] });
     },
-    onSuccess: invalidar,
   });
 }
 

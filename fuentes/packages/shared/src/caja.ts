@@ -110,8 +110,3 @@ export const PagarMulta = z.object({
 
 export type PagarMulta = z.infer<typeof PagarMulta>;
 
-export type PagoMultaRegistrado = {
-  pago_multa_id: number;
-  saldo_pendiente: number;
-  estado_multa: 'PENDIENTE' | 'PAGADA';
-};
