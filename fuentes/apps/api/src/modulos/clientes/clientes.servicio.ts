@@ -1,5 +1,6 @@
 
 import { prisma } from '../../compartido/db.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { randomBytes } from 'node:crypto';
 import { hashPassword } from 'better-auth/crypto';
 import { ErrorApp } from '../../compartido/errores.js';
@@ -560,13 +561,67 @@ export async function obtenerCredencialesEmpleados(): Promise<CredencialEmpleado
   `;
 }
 
+// Google entrega el nombre completo; si termina con el apellido que el cliente escribió, se quita para no repetirlo.
+function quitarApellido(nombreCompleto: string, apellido: string): string {
+  const nombre = nombreCompleto.trim().replace(/\s+/g, ' ');
+  const apellidoLimpio = apellido.trim().replace(/\s+/g, ' ');
+  const comparar = (texto: string) =>
+    texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  if (!apellidoLimpio || nombre.length <= apellidoLimpio.length) {
+    return nombre;
+  }
+
+  const final = nombre.slice(nombre.length - apellidoLimpio.length - 1);
+
+  if (comparar(final) === comparar(` ${apellidoLimpio}`)) {
+    return nombre.slice(0, nombre.length - apellidoLimpio.length - 1).trim();
+  }
+
+  return nombre;
+}
+
+// El nombre de usuario sale de la parte del correo antes de la @; si ya existe se le agrega un número.
+async function nombreUsuarioDesdeCorreo(
+  tx: Prisma.TransactionClient,
+  correo: string,
+): Promise<string> {
+  const base =
+    (correo.split('@')[0] ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9._]/g, '')
+      .slice(0, 40) || 'cliente';
+
+  const usados = await tx.$queryRaw<{ nombre_usuario: string }[]>`
+    SELECT u.nombre_usuario FROM dbo.usuario u
+      WHERE u.nombre_usuario LIKE ${`${base}%`};
+  `;
+  const ocupados = new Set(usados.map((u) => u.nombre_usuario.trim().toLowerCase()));
+
+  if (!ocupados.has(base)) {
+    return base;
+  }
+
+  let numero = 2;
+
+  while (ocupados.has(`${base}${numero}`)) {
+    numero++;
+  }
+
+  return `${base}${numero}`;
+}
+
 export async function completarRegistroCliente(
   authUserId: string,
   nombre: string,
   correo: string,
   datos: CompletarRegistroCliente,
 ) {
-  if (!nombre.trim() || nombre.trim().length > 60) {
+  const nombreSinApellido = quitarApellido(nombre, datos.apellido);
+
+  if (!nombreSinApellido || nombreSinApellido.length > 60) {
     throw new ErrorApp(
       400,
       'NOMBRE_INVALIDO',
@@ -574,7 +629,6 @@ export async function completarRegistroCliente(
     );
   }
 
-  const nombreUsuario = `google_${authUserId}`;
   const contrasenaAleatoria = randomBytes(32).toString('hex');
   const contrasenaHash = await hashPassword(contrasenaAleatoria);
 
@@ -600,6 +654,8 @@ export async function completarRegistroCliente(
       );
     }
 
+    const nombreUsuario = await nombreUsuarioDesdeCorreo(tx, correo);
+
     const filas = await tx.$queryRaw<
       {
         cliente_id: number;
@@ -610,7 +666,7 @@ export async function completarRegistroCliente(
       }[]
     >`
       EXEC dbo.sp_registrar_cliente
-        @nombre = ${nombre.trim()},
+        @nombre = ${nombreSinApellido},
         @segundo_nombre = NULL,
         @apellido = ${datos.apellido},
         @segundo_apellido = NULL,

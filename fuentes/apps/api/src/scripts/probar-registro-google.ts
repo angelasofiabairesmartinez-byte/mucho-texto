@@ -6,15 +6,15 @@ import { completarRegistroCliente } from '../modulos/clientes/clientes.servicio.
 async function main() {
   const authUserId = randomUUID();
   const correo = `prueba-google-${authUserId}@example.invalid`;
+  const nombreGoogle = 'Prueba Integracion';
   const nombre = 'Prueba';
   const apellido = 'Integracion';
   const telefono = '99990000';
-  const nombreUsuario = `google_${authUserId}`;
 
   await prisma.auth_user.create({
     data: {
       id: authUserId,
-      name: nombre,
+      name: nombreGoogle,
       email: correo,
       emailVerified: true,
     },
@@ -25,7 +25,7 @@ async function main() {
   try {
     const resultado = await completarRegistroCliente(
       authUserId,
-      nombre,
+      nombreGoogle,
       correo,
       { apellido, telefono },
     );
@@ -45,6 +45,7 @@ async function main() {
         numero: string;
         tipo_telefono: string;
         usuario_vinculado: number | null;
+        nombre_usuario: string;
       }[]
     >`
       SELECT
@@ -60,14 +61,15 @@ async function main() {
         p.correo,
         t.numero,
         t.tipo AS tipo_telefono,
-        au.usuarioId AS usuario_vinculado
+        au.usuarioId AS usuario_vinculado,
+        u.nombre_usuario
       FROM dbo.usuario u
       INNER JOIN dbo.persona p ON p.id = u.persona_id
       INNER JOIN dbo.cliente c ON c.persona_id = p.id
       INNER JOIN dbo.credencial cr ON cr.cliente_id = c.id
       INNER JOIN dbo.telefono t ON t.persona_id = p.id
-      INNER JOIN dbo.auth_user au ON au.id = ${authUserId}
-      WHERE u.nombre_usuario = ${nombreUsuario};
+      INNER JOIN dbo.auth_user au ON au.usuarioId = u.id
+      WHERE au.id = ${authUserId};
     `;
 
     assert.equal(filas.length, 1, 'Debe existir un registro completo.');
@@ -82,6 +84,10 @@ async function main() {
     assert.equal(fila.numero.trim(), telefono);
     assert.equal(fila.tipo_telefono.trim(), 'P');
     assert.equal(fila.usuario_vinculado, fila.usuario_id);
+    assert.ok(
+      fila.nombre_usuario.trim().startsWith('pruebagoogle'),
+      'El nombre de usuario debe salir del correo.',
+    );
 
     const diasVigencia = await prisma.$queryRaw<{ dias: number }[]>`
       SELECT DATEDIFF(DAY, ${fila.fecha_registro}, ${fila.fecha_vencimiento}) AS dias;
@@ -115,8 +121,9 @@ async function main() {
           SELECT u.id AS usuario_id, p.id AS persona_id, c.id AS cliente_id
           FROM dbo.usuario u
           INNER JOIN dbo.persona p ON p.id = u.persona_id
+          INNER JOIN dbo.auth_user au ON au.usuarioId = u.id
           LEFT JOIN dbo.cliente c ON c.persona_id = p.id
-          WHERE u.nombre_usuario = ${nombreUsuario};
+          WHERE au.id = ${authUserId};
         `;
 
         for (const registro of usuarios) {
