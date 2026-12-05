@@ -25,7 +25,7 @@ documentar({
 
 rutasCompras.post(
   '/compras/proveedor',
-  requiereRol('Bibliotecario', 'Operador de préstamos', 'Administrador'),
+  requiereRol('Compras', 'Gerente', 'Inventario', 'Administrador'),
   async (req, res) => {
     const empleadoId = req.usuario?.empleadoId;
 
