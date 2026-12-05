@@ -2694,6 +2694,129 @@ BEGIN
 END
 GO
 
+-- >>> Procedimientos/sp_publicar_texto_digital.sql
+/* ============================================================
+   Procedimiento: dbo.sp_publicar_texto_digital
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Sube o reemplaza el texto (eBook) de un libro con sus
+                capítulos (RF-20.2). Si el libro ya tenía texto, se
+                reemplaza en el mismo recurso para conservar el progreso
+                de los lectores; si alguno quedó más allá de la última
+                página, se ajusta a la última.
+   Parámetros: @libro_id, @ruta_archivo (archivo con las páginas),
+               @total_paginas, @capitulos (JSON, ej.
+               '[{"numero":1,"titulo":"Capítulo 1","posicion_inicio":1}]';
+               posicion_inicio es la página donde empieza)
+   Devuelve: recurso_digital_id, libro_id, total_paginas, capitulos
+             (cantidad registrada), reemplazado (1 si ya tenía texto)
+   Errores: 50001 El libro no existe, 50002 El total de páginas debe
+            ser mayor que 0, 50003 El libro no tiene derechos digitales,
+            50004 Los capítulos no tienen un formato válido, 50005 Un
+            capítulo empieza fuera de las páginas del libro
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_publicar_texto_digital
+    @libro_id INT,
+    @ruta_archivo NVARCHAR(300),
+    @total_paginas INT,
+    @capitulos NVARCHAR(MAX) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @recurso_id INT;
+    DECLARE @reemplazado INT;
+    DECLARE @permite SMALLINT;
+    DECLARE @lista TABLE (numero SMALLINT, titulo NVARCHAR(150), posicion_inicio INT);
+
+    -- 1. Validaciones (antes de escribir nada)
+    SELECT @permite = l.permite_digital
+    FROM dbo.libro l
+    WHERE l.id = @libro_id;
+
+    IF @permite IS NULL
+        THROW 50001, N'El libro no existe.', 1;
+
+    IF @total_paginas IS NULL OR @total_paginas <= 0
+        THROW 50002, N'El total de páginas debe ser mayor que 0.', 1;
+
+    IF @permite <> 1
+        THROW 50003, N'El libro no tiene derechos digitales.', 1;
+
+    IF @capitulos IS NOT NULL
+    BEGIN
+        IF ISJSON(@capitulos) = 0
+            THROW 50004, N'Los capítulos no tienen un formato válido.', 1;
+
+        INSERT INTO @lista (numero, titulo, posicion_inicio)
+        SELECT j.numero, j.titulo, j.posicion_inicio
+        FROM OPENJSON(@capitulos)
+            WITH (numero SMALLINT, titulo NVARCHAR(150), posicion_inicio INT) j;
+
+        IF EXISTS (SELECT 1 FROM @lista c WHERE c.numero IS NULL OR c.titulo IS NULL OR c.posicion_inicio IS NULL)
+           OR EXISTS (SELECT c.numero FROM @lista c GROUP BY c.numero HAVING COUNT(*) > 1)
+            THROW 50004, N'Los capítulos no tienen un formato válido.', 1;
+
+        IF EXISTS (SELECT 1 FROM @lista c WHERE c.posicion_inicio < 1 OR c.posicion_inicio > @total_paginas)
+            THROW 50005, N'Un capítulo empieza fuera de las páginas del libro.', 1;
+    END
+
+    SELECT @recurso_id = r.id
+    FROM dbo.recursodigital r
+    WHERE r.libro_id = @libro_id AND r.tipo = N'T';
+    SET @reemplazado = CASE WHEN @recurso_id IS NULL THEN 0 ELSE 1 END;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            IF @recurso_id IS NULL
+            BEGIN
+                INSERT INTO dbo.recursodigital (libro_id, tipo, ruta_archivo, total_paginas, duracion_segundos, generado_ia, voz_narracion)
+                VALUES (@libro_id, N'T', @ruta_archivo, @total_paginas, NULL, 0, NULL);
+                SET @recurso_id = SCOPE_IDENTITY();
+            END
+            ELSE
+            BEGIN
+                UPDATE dbo.recursodigital
+                SET ruta_archivo = @ruta_archivo,
+                    total_paginas = @total_paginas,
+                    fecha_publicacion = GETDATE(),
+                    estado = 1
+                WHERE id = @recurso_id;
+
+                DELETE FROM dbo.capitulorecurso WHERE recurso_digital_id = @recurso_id;
+
+                -- Lectores que quedaron más allá de la nueva última página
+                UPDATE dbo.progresolectura
+                SET posicion_actual = @total_paginas,
+                    porcentaje = 100
+                WHERE recurso_digital_id = @recurso_id
+                  AND posicion_actual > @total_paginas;
+
+                UPDATE dbo.progresolectura
+                SET porcentaje = dbo.fn_calcular_porcentaje_progreso(@recurso_id, posicion_actual)
+                WHERE recurso_digital_id = @recurso_id;
+            END
+
+            INSERT INTO dbo.capitulorecurso (recurso_digital_id, numero, titulo, posicion_inicio)
+            SELECT @recurso_id, c.numero, c.titulo, c.posicion_inicio
+            FROM @lista c;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @recurso_id AS recurso_digital_id,
+               @libro_id AS libro_id,
+               @total_paginas AS total_paginas,
+               (SELECT COUNT(*) FROM @lista) AS capitulos,
+               @reemplazado AS reemplazado;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
 -- >>> Procedimientos/sp_registrar_audiolibro.sql
 /* ============================================================
    Procedimiento: dbo.sp_registrar_audiolibro
@@ -4088,6 +4211,124 @@ BEGIN
                (SELECT COUNT(*) FROM dbo.progresolectura pl WHERE pl.recurso_digital_id = r.id) AS lectores_afectados
         FROM dbo.recursodigital r
         WHERE r.id = @recurso_digital_id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_solicitar_prestamo.sql
+/* ============================================================
+   Procedimiento: dbo.sp_solicitar_prestamo
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Solicitud de préstamo en línea (RF-03.3). Aparta un
+                ejemplar disponible del libro (pasa a Reservado) en la
+                sucursal que elige el cliente y crea una reserva tipo S
+                (Solicitud de préstamo) PENDIENTE que el cliente retira
+                ahí en un máximo de 3 días. Si no elige sucursal, se usa
+                la que tenga más ejemplares disponibles. El préstamo se
+                registra en el mostrador al retirarlo.
+   Parámetros: @cliente_id, @libro_id, @sucursal_id (opcional)
+   Devuelve: reserva_id, sucursal_id, sucursal, fecha_limite_retiro,
+             prestamos_activos, limite_prestamos, plazo_dias
+   Errores: 50001 El cliente no existe, 50002 El libro no existe,
+            50003 El cliente no puede prestar (credencial, multas o
+            límite de préstamos), 50004 El cliente ya tiene una
+            solicitud o reserva pendiente de este libro, 50005 No hay
+            ejemplares disponibles de este libro, 50006 No hay
+            ejemplares disponibles en la sucursal elegida
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_solicitar_prestamo
+    @cliente_id INT,
+    @libro_id INT,
+    @sucursal_id INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @estado_disponible INT = 1;  -- Disponible
+    DECLARE @estado_reservado INT = 3;   -- Reservado
+    DECLARE @dias_para_retiro INT = 3;
+    DECLARE @plazo_dias INT = 15;
+    DECLARE @limite INT;
+    DECLARE @activos INT;
+    DECLARE @solicitudes INT;
+    DECLARE @ejemplar_id INT;
+    DECLARE @sucursal_retiro INT;
+    DECLARE @reserva_id INT;
+    DECLARE @limite_retiro DATETIME2(0) = DATEADD(DAY, @dias_para_retiro, CAST(GETDATE() AS DATETIME2(0)));
+
+    -- 1. Validaciones (antes de escribir nada)
+    SELECT @limite = tc.limite_prestamos
+    FROM dbo.cliente c
+    INNER JOIN dbo.tipocliente tc ON tc.id = c.tipo_cliente_id
+    WHERE c.id = @cliente_id;
+
+    IF @limite IS NULL
+        THROW 50001, N'El cliente no existe.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.libro l WHERE l.id = @libro_id)
+        THROW 50002, N'El libro no existe.', 1;
+
+    -- Las solicitudes pendientes también ocupan un lugar del límite
+    SET @activos = dbo.fn_prestamos_activos_cliente(@cliente_id);
+    SELECT @solicitudes = COUNT(*)
+    FROM dbo.reserva r
+    WHERE r.cliente_id = @cliente_id AND r.tipo = N'S' AND r.estado = N'PENDIENTE';
+
+    IF dbo.fn_puede_prestar(@cliente_id) = 0 OR @activos + @solicitudes >= @limite
+        THROW 50003, N'No puedes solicitar préstamos: revisa tu credencial, tus multas o tu límite de préstamos.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.reserva r
+               WHERE r.cliente_id = @cliente_id AND r.libro_id = @libro_id AND r.estado = N'PENDIENTE')
+        THROW 50004, N'Ya tienes una solicitud o reserva pendiente de este libro.', 1;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            -- Ejemplar disponible en la sucursal elegida o, si no eligió,
+            -- en la sucursal con más ejemplares disponibles del libro
+            SELECT TOP (1) @ejemplar_id = e.id, @sucursal_retiro = es.sucursal_id
+            FROM dbo.ejemplar e WITH (UPDLOCK, ROWLOCK)
+              INNER JOIN dbo.cubiculo cu ON cu.id = e.cubiculo_id
+              INNER JOIN dbo.estante es ON es.id = cu.estante_id
+            WHERE e.libro_id = @libro_id
+              AND e.estado_ejemplar_id = @estado_disponible
+              AND (@sucursal_id IS NULL OR es.sucursal_id = @sucursal_id)
+            ORDER BY (SELECT COUNT(*)
+                      FROM dbo.ejemplar e2
+                        INNER JOIN dbo.cubiculo c2 ON c2.id = e2.cubiculo_id
+                        INNER JOIN dbo.estante s2 ON s2.id = c2.estante_id
+                      WHERE e2.libro_id = @libro_id
+                        AND e2.estado_ejemplar_id = @estado_disponible
+                        AND s2.sucursal_id = es.sucursal_id) DESC, e.id;
+
+            IF @ejemplar_id IS NULL AND @sucursal_id IS NOT NULL
+                THROW 50006, N'No hay ejemplares disponibles en la sucursal elegida.', 1;
+
+            IF @ejemplar_id IS NULL
+                THROW 50005, N'No hay ejemplares disponibles de este libro.', 1;
+
+            UPDATE dbo.ejemplar SET estado_ejemplar_id = @estado_reservado WHERE id = @ejemplar_id;
+
+            INSERT INTO dbo.reserva (cliente_id, libro_id, fecha_vencimiento, estado, tipo, sucursal_id, ejemplar_id)
+            VALUES (@cliente_id, @libro_id, @limite_retiro, N'PENDIENTE', N'S', @sucursal_retiro, @ejemplar_id);
+            SET @reserva_id = SCOPE_IDENTITY();
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @reserva_id AS reserva_id,
+               @sucursal_retiro AS sucursal_id,
+               s.nombre AS sucursal,
+               @limite_retiro AS fecha_limite_retiro,
+               @activos AS prestamos_activos,
+               @limite AS limite_prestamos,
+               @plazo_dias AS plazo_dias
+        FROM dbo.sucursal s
+        WHERE s.id = @sucursal_retiro;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;

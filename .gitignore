@@ -20,3 +20,6 @@ almacen/
 # El proyecto usa pnpm: no subir lockfiles de npm o yarn
 package-lock.json
 yarn.lock
+
+# Carpeta vieja de audiolibros (antes de usar almacen/)
+fuentes/apps/api/audiolibros/

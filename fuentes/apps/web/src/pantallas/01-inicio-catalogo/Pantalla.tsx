@@ -1,11 +1,12 @@
 // Pantalla 01 · Inicio y catálogo (Bloque 3)
 // RF-01.1 Búsqueda · RF-01.2 Filtros · RF-01.3 Continuar leyendo · RF-01.4 Recomendaciones
 // RF-01.5 Novedades · RF-01.6 Accesos rápidos · RF-01.7 Resumen de préstamos (escritorio)
-// Datos reales: búsqueda, filtros y novedades. MOCK: continuar leyendo, recomendaciones y resumen.
+// Datos reales: búsqueda, filtros, novedades y GET /api/clientes/yo/inicio.
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useLibros, type FiltrosBusqueda } from '../../api/catalogo';
 import { useInicioCliente } from '../../api/clienteInicio';
+import { useSesion } from '../../auth/sesion';
 import { useCarrito } from '../../carrito/carrito';
 import { Mensaje } from '../../ui/Mensaje';
 import { Tarjeta } from '../../ui/Tarjeta';
@@ -21,7 +22,8 @@ export function InicioCatalogo() {
 
   const resultados = useLibros({ ...demorados, porPagina: 20 }, buscando);
   const novedades = useLibros({ orden: 'recientes', porPagina: 6 });
-  const inicio = useInicioCliente();
+  const sesion = useSesion();
+  const inicio = useInicioCliente(sesion.rol === 'Cliente');
   const carrito = useCarrito();
 
   return (
@@ -91,7 +93,7 @@ export function InicioCatalogo() {
 
             {/* RF-01.4 Recomendaciones */}
             {inicio.data && inicio.data.recomendaciones.length > 0 && (
-              <Tarjeta titulo="Recomendados para ti">
+              <Tarjeta titulo={inicio.data.recomendaciones_ia ? 'Recomendados para ti ✦ IA' : 'Recomendados para ti'}>
                 <ul className="divide-y divide-stone-100">
                   {inicio.data.recomendaciones.map((r) => (
                     <li key={r.libro_id} className="py-2">

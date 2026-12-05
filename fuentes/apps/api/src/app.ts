@@ -16,11 +16,13 @@ import { rutasVentas } from './modulos/ventas/ventas.rutas.js';
 import { rutasInventario } from './modulos/inventario/inventario.rutas.js';
 import { rutasAudiolibros } from './modulos/audiolibros/audiolibros.rutas.js';
 import { rutasAvisos } from './modulos/avisos/avisos.rutas.js';
+import { rutasCuenta } from './modulos/cuenta/cuenta.rutas.js';
+import { rutasLectura } from './modulos/lectura/lectura.rutas.js';
 
 export const app = express();
-app.use(cors({ origin: process.env.WEB_URL ?? 'http://localhost:5173', credentials: true }));
+app.use(cors({ origin: [process.env.WEB_URL ?? 'http://localhost:5173', 'http://localhost:4173'], credentials: true }));
 app.all('/api/auth/{*any}', toNodeHandler(auth));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '5mb' }));
 
 // Estado del servicio (lo usa Uptime Kuma)
 app.get('/api/salud', async (_req, res) => {
@@ -75,6 +77,8 @@ app.use('/api', rutasInventario);
 app.use('/api', rutasVentas);
 app.use('/api', rutasAudiolibros);
 app.use('/api', rutasAvisos);
+app.use('/api', rutasCuenta);
+app.use('/api', rutasLectura);
 
 // Swagger en /api/docs (después de registrar los módulos)
 app.get('/api/docs.json', (_req, res) => res.json(especificacion()));
