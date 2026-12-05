@@ -177,7 +177,7 @@ rutasMostrador.get('/clientes/:id', requiereRol(...CLIENTES), async (req, res) =
 
 documentar({
   metodo: 'put', ruta: '/api/clientes/:id', modulo: 'Clientes del mostrador', params: ParametroId, cuerpo: DatosCliente,
-  resumen: 'Editar los datos de un cliente (RF-16.3 · sp_editar_cliente)',
+  resumen: 'Editar los datos de un cliente (RF-16.3)',
 });
 rutasMostrador.put('/clientes/:id', requiereRol(...CLIENTES), async (req, res) => {
   const { id } = ParametroId.parse(req.params);
@@ -187,7 +187,7 @@ rutasMostrador.put('/clientes/:id', requiereRol(...CLIENTES), async (req, res) =
 
 documentar({
   metodo: 'delete', ruta: '/api/clientes/:id', modulo: 'Clientes del mostrador', params: ParametroId,
-  resumen: 'Dar de baja a un cliente sin borrar su historial (RF-16.4 · sp_eliminar_cliente)',
+  resumen: 'Dar de baja a un cliente sin borrar su historial (RF-16.4)',
 });
 rutasMostrador.delete('/clientes/:id', requiereRol(...CLIENTES), async (req, res) => {
   const { id } = ParametroId.parse(req.params);

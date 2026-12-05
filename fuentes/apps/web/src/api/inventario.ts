@@ -52,7 +52,7 @@ export function useLibroDetalle(id: number) {
   return useQuery({ queryKey: ['inventario', 'detalle', id], retry: false, queryFn: () => pedir<LibroDetalle>(`/libros/${id}/inventario`) });
 }
 
-// RF-17.1 · dbo.sp_registrar_libro
+// RF-17.1
 export function useRegistrarLibro() {
   const qc = useQueryClient();
   return useMutation({
@@ -61,7 +61,7 @@ export function useRegistrarLibro() {
   });
 }
 
-// RF-17.2 · dbo.sp_editar_libro
+// RF-17.2
 export function useEditarLibro(id: number) {
   const qc = useQueryClient();
   return useMutation({
@@ -70,7 +70,7 @@ export function useEditarLibro(id: number) {
   });
 }
 
-// RF-17.2 · dbo.sp_eliminar_libro: solo un libro sin ejemplares ni historial
+// RF-17.2 · Solo un libro sin ejemplares ni historial
 export function useEliminarLibro() {
   const qc = useQueryClient();
   return useMutation({
@@ -84,7 +84,7 @@ export function useEjemplares(libroId: number) {
   return useQuery({ queryKey: ['inventario', 'ejemplares', libroId], queryFn: () => pedir<Ejemplar[]>(`/libros/${libroId}/ejemplares`) });
 }
 
-// RF-17.4 · dbo.sp_registrar_ejemplar: queda en la sucursal del empleado y suma 1 a su stock
+// RF-17.4 · Queda en la sucursal del empleado y suma 1 a su stock
 export function useAgregarEjemplar(libroId: number) {
   const qc = useQueryClient();
   return useMutation({
@@ -95,7 +95,7 @@ export function useAgregarEjemplar(libroId: number) {
   });
 }
 
-// RF-17.4 · dbo.sp_cambiar_estado_ejemplar
+// RF-17.4
 export function useCambiarEstadoEjemplar() {
   const qc = useQueryClient();
   return useMutation({
@@ -110,7 +110,7 @@ export function useIncidencias(libroId: number) {
   return useQuery({ queryKey: ['inventario', 'incidencias', libroId], queryFn: () => pedir<Incidencia[]>(`/libros/${libroId}/incidencias`) });
 }
 
-// RF-17.5 · dbo.sp_registrar_incidencia
+// RF-17.5
 export function useReportarIncidencia() {
   const qc = useQueryClient();
   return useMutation({
@@ -120,7 +120,7 @@ export function useReportarIncidencia() {
   });
 }
 
-// RF-17.5 · dbo.sp_actualizar_incidencia
+// RF-17.5
 export function useCambiarEstadoIncidencia() {
   const qc = useQueryClient();
   return useMutation({

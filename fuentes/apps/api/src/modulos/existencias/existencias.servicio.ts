@@ -14,6 +14,7 @@ import {
   type ReportarIncidencia,
   type TipoMovimiento,
 } from '@muchotexto/shared';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { prisma } from '../../compartido/db.js';
 import { ErrorApp } from '../../compartido/errores.js';
 import { empleadoSesion } from '../mostrador/mostrador.servicio.js';
@@ -24,6 +25,12 @@ const dia = (f: Date | string | null) => (f === null ? null : f instanceof Date 
 const fechaHora = (f: Date | string | null) => (f === null ? null : f instanceof Date ? f.toISOString() : String(f));
 
 type Opcion = { id: number; nombre: string };
+
+// dbo.estadoejemplar
+const ESTADO_DISPONIBLE = 1;
+const ESTADO_PRESTADO = 2;
+const ESTADO_RESERVADO = 3;
+const ESTADO_DANADO = 5;
 
 // La sucursal del empleado; si no tiene, la primera
 export async function sucursalDelEmpleado(empleadoId: number): Promise<Opcion> {
@@ -168,33 +175,130 @@ export async function detalleLibro(libroId: number): Promise<LibroDetalle> {
   };
 }
 
-// RF-17.1 · sp_registrar_libro
-export async function registrarLibro(d: DatosLibro) {
-  const [r] = await prisma.$queryRaw<{ libro_id: number }[]>`
-    EXEC dbo.sp_registrar_libro
-      @titulo = ${d.titulo}, @descripcion = ${d.descripcion || null}, @autores = ${d.autores},
-      @categoria_id = ${d.categoria_id}, @isbn = ${d.isbn || null}, @numero_edicion = ${d.numero_edicion || null},
-      @anio_publicacion = ${d.anio_publicacion ?? null}, @editorial_id = ${d.editorial_id}, @idioma_id = ${d.idioma_id},
-      @formato_libro_id = ${d.formato_libro_id}, @precio_venta = ${d.precio_venta ?? null}, @permite_digital = ${d.permite_digital ? 1 : 0}`;
-  if (!r) throw new ErrorApp(500, 'LIBRO_SIN_RESULTADO', 'El procedimiento no devolvió el libro');
-  return detalleLibro(r.libro_id);
+const regla = (mensaje: string) => new ErrorApp(400, 'REGLA_NEGOCIO', mensaje);
+type Tx = Prisma.TransactionClient;
+
+// Valida los datos de un libro antes de escribir (los mismos mensajes para registrar y editar)
+async function validarLibro(d: DatosLibro, edicionId: number | null) {
+  const isbn = d.isbn?.trim() || null;
+  const [r] = await prisma.$queryRaw<{ categoria: number; editorial: number; idioma: number; formato: number; isbn_usado: number }[]>`
+    SELECT (SELECT COUNT(*) FROM dbo.categoria c WHERE c.id = ${d.categoria_id}) AS categoria,
+           (SELECT COUNT(*) FROM dbo.editorial e WHERE e.id = ${d.editorial_id}) AS editorial,
+           (SELECT COUNT(*) FROM dbo.idioma i WHERE i.id = ${d.idioma_id}) AS idioma,
+           (SELECT COUNT(*) FROM dbo.formatolibro f WHERE f.id = ${d.formato_libro_id}) AS formato,
+           (SELECT COUNT(*) FROM dbo.edicion ed WHERE ed.isbn = ${isbn} AND ed.id <> ${edicionId ?? 0}) AS isbn_usado`;
+  if (!num(r?.categoria)) throw regla('La categoría no existe.');
+  if (!num(r?.editorial) || !num(r?.idioma) || !num(r?.formato)) throw regla('La editorial, el idioma o el formato no existen.');
+  if (isbn && num(r?.isbn_usado)) throw regla('El ISBN ya está registrado.');
+
+  // Autores en el orden escrito, sin repetir; cada uno con nombre y apellido
+  const autores = [...new Set(d.autores.split(',').map((a) => a.trim().replace(/\s+/g, ' ')).filter(Boolean))];
+  if (!autores.length || autores.some((a) => !a.includes(' '))) throw regla('Cada autor debe tener nombre y apellido.');
+  return { isbn, autores };
 }
 
-// RF-17.2 · sp_editar_libro
-export async function editarLibro(libroId: number, d: DatosLibro) {
-  await prisma.$queryRaw`
-    EXEC dbo.sp_editar_libro
-      @libro_id = ${libroId},
-      @titulo = ${d.titulo}, @descripcion = ${d.descripcion || null}, @autores = ${d.autores},
-      @categoria_id = ${d.categoria_id}, @isbn = ${d.isbn || null}, @numero_edicion = ${d.numero_edicion || null},
-      @anio_publicacion = ${d.anio_publicacion ?? null}, @editorial_id = ${d.editorial_id}, @idioma_id = ${d.idioma_id},
-      @formato_libro_id = ${d.formato_libro_id}, @precio_venta = ${d.precio_venta ?? null}, @permite_digital = ${d.permite_digital ? 1 : 0}`;
+// Busca cada autor por su nombre completo; si no existe lo crea (persona + autor).
+// La primera palabra es el nombre y el resto el apellido.
+async function guardarAutores(tx: Tx, libroId: number, autores: string[]) {
+  await tx.$executeRaw`DELETE FROM dbo.libroautor WHERE libro_id = ${libroId}`;
+  const ids: number[] = [];
+  for (const nombre of autores) {
+    const [existe] = await tx.$queryRaw<{ id: number }[]>`
+      SELECT TOP (1) a.id
+      FROM dbo.autor a
+        INNER JOIN dbo.persona p ON p.id = a.persona_id
+      WHERE CONCAT_WS(N' ', p.nombre, p.segundo_nombre, p.apellido, p.segundo_apellido) = ${nombre}
+      ORDER BY a.id`;
+    let autorId = existe?.id;
+    if (!autorId) {
+      const espacio = nombre.indexOf(' ');
+      const [persona] = await tx.$queryRaw<{ id: number }[]>`
+        INSERT INTO dbo.persona (nombre, apellido) OUTPUT INSERTED.id
+        VALUES (${nombre.slice(0, espacio).slice(0, 60)}, ${nombre.slice(espacio + 1).slice(0, 60)})`;
+      const [autor] = await tx.$queryRaw<{ id: number }[]>`
+        INSERT INTO dbo.autor (fecha_registro, persona_id) OUTPUT INSERTED.id
+        VALUES (CAST(GETDATE() AS DATE), ${persona!.id})`;
+      autorId = autor!.id;
+    }
+    if (!ids.includes(autorId)) ids.push(autorId);
+  }
+  for (const [i, autorId] of ids.entries()) {
+    await tx.$executeRaw`INSERT INTO dbo.libroautor (libro_id, autor_id, orden_autoria) VALUES (${libroId}, ${autorId}, ${i + 1})`;
+  }
+}
+
+// RF-17.1 · Registra edición, libro, categoría y autores en una transacción
+export async function registrarLibro(d: DatosLibro) {
+  const { isbn, autores } = await validarLibro(d, null);
+  const libroId = await prisma.$transaction(async (tx) => {
+    const [edicion] = await tx.$queryRaw<{ id: number }[]>`
+      INSERT INTO dbo.edicion (numero_edicion, anio_publicacion, isbn, editorial_id, idioma_id, formato_libro_id)
+      OUTPUT INSERTED.id
+      VALUES (${d.numero_edicion || null}, ${d.anio_publicacion ?? null}, ${isbn}, ${d.editorial_id}, ${d.idioma_id}, ${d.formato_libro_id})`;
+    const [libro] = await tx.$queryRaw<{ id: number }[]>`
+      INSERT INTO dbo.libro (titulo, descripcion, edicion_id, precio_venta, permite_digital)
+      OUTPUT INSERTED.id
+      VALUES (${d.titulo.trim()}, ${d.descripcion || null}, ${edicion!.id}, ${d.precio_venta ?? null}, ${d.permite_digital ? 1 : 0})`;
+    await tx.$executeRaw`INSERT INTO dbo.librocategoria (libro_id, categoria_id) VALUES (${libro!.id}, ${d.categoria_id})`;
+    await guardarAutores(tx, libro!.id, autores);
+    return libro!.id;
+  });
   return detalleLibro(libroId);
 }
 
-// RF-17.2 · sp_eliminar_libro
+// RF-17.2 · Edita el libro; reemplaza su categoría y sus autores
+export async function editarLibro(libroId: number, d: DatosLibro) {
+  const [libro] = await prisma.$queryRaw<{ edicion_id: number }[]>`SELECT l.edicion_id FROM dbo.libro l WHERE l.id = ${libroId}`;
+  if (!libro) throw new ErrorApp(404, 'NO_ENCONTRADO', 'El libro no existe.');
+  const { isbn, autores } = await validarLibro(d, libro.edicion_id);
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`
+      UPDATE dbo.edicion
+      SET numero_edicion = ${d.numero_edicion || null}, anio_publicacion = ${d.anio_publicacion ?? null}, isbn = ${isbn},
+          editorial_id = ${d.editorial_id}, idioma_id = ${d.idioma_id}, formato_libro_id = ${d.formato_libro_id}
+      WHERE id = ${libro.edicion_id}`;
+    await tx.$executeRaw`
+      UPDATE dbo.libro
+      SET titulo = ${d.titulo.trim()}, descripcion = ${d.descripcion || null},
+          precio_venta = ${d.precio_venta ?? null}, permite_digital = ${d.permite_digital ? 1 : 0}
+      WHERE id = ${libroId}`;
+    await tx.$executeRaw`DELETE FROM dbo.librocategoria WHERE libro_id = ${libroId}`;
+    await tx.$executeRaw`INSERT INTO dbo.librocategoria (libro_id, categoria_id) VALUES (${libroId}, ${d.categoria_id})`;
+    await guardarAutores(tx, libroId, autores);
+  });
+  return detalleLibro(libroId);
+}
+
+// RF-17.2 · Solo un libro registrado por error: sin ejemplares, existencias ni historial
 export async function eliminarLibro(libroId: number) {
-  await prisma.$queryRaw`EXEC dbo.sp_eliminar_libro @libro_id = ${libroId}`;
+  const [r] = await prisma.$queryRaw<{ edicion_id: number; ejemplares: number; existencias: number; historial: number }[]>`
+    SELECT l.edicion_id,
+           (SELECT COUNT(*) FROM dbo.ejemplar e WHERE e.libro_id = l.id) AS ejemplares,
+           (SELECT ISNULL(SUM(i.cantidad_disponible + i.cantidad_danada + i.cantidad_reservada), 0)
+            FROM dbo.inventariosucursal i WHERE i.libro_id = l.id) AS existencias,
+           (SELECT COUNT(*) FROM dbo.detallefactura df WHERE df.libro_id = l.id)
+           + (SELECT COUNT(*) FROM dbo.detallecompra dc WHERE dc.libro_id = l.id)
+           + (SELECT COUNT(*) FROM dbo.movimientoinventario m WHERE m.libro_id = l.id)
+           + (SELECT COUNT(*) FROM dbo.reserva r WHERE r.libro_id = l.id)
+           + (SELECT COUNT(*) FROM dbo.recursodigital rd WHERE rd.libro_id = l.id) AS historial
+    FROM dbo.libro l
+    WHERE l.id = ${libroId}`;
+  if (!r) throw new ErrorApp(404, 'NO_ENCONTRADO', 'El libro no existe.');
+  if (num(r.ejemplares)) throw regla('El libro tiene ejemplares registrados; cambie su estado a Descartado en lugar de borrarlo.');
+  if (num(r.existencias)) throw regla('El libro tiene existencias en alguna sucursal; registre su salida primero.');
+  if (num(r.historial)) throw regla('El libro tiene historial (ventas, compras, movimientos, reservas o versión digital) y no se puede borrar.');
+
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`DELETE FROM dbo.listadeseo WHERE libro_id = ${libroId}`;
+    await tx.$executeRaw`DELETE FROM dbo.resenalibro WHERE libro_id = ${libroId}`;
+    await tx.$executeRaw`DELETE FROM dbo.inventariosucursal WHERE libro_id = ${libroId}`;
+    await tx.$executeRaw`DELETE FROM dbo.librocategoria WHERE libro_id = ${libroId}`;
+    await tx.$executeRaw`DELETE FROM dbo.libroautor WHERE libro_id = ${libroId}`;
+    await tx.$executeRaw`DELETE FROM dbo.libro WHERE id = ${libroId}`;
+    await tx.$executeRaw`
+      DELETE FROM dbo.edicion
+      WHERE id = ${r.edicion_id} AND NOT EXISTS (SELECT 1 FROM dbo.libro l WHERE l.edicion_id = ${r.edicion_id})`;
+  });
   return null;
 }
 
@@ -218,20 +322,80 @@ export async function ejemplaresLibro(libroId: number): Promise<Ejemplar[]> {
   return filas.map((e) => ({ ...e, fecha_adquisicion: dia(e.fecha_adquisicion), precio_adquisicion: numONulo(e.precio_adquisicion) }));
 }
 
-// sp_registrar_ejemplar: queda en la sucursal del empleado y suma 1 a sus existencias
+// Queda Disponible en el cubículo indicado (o el primero de la sucursal del empleado),
+// suma 1 a las existencias de la sucursal y deja un movimiento ENTRADA.
 export async function agregarEjemplar(libroId: number, d: NuevoEjemplar, empleadoId: number) {
   const sucursal = await sucursalDelEmpleado(empleadoId);
-  const [r] = await prisma.$queryRaw<{ ejemplar_id: number; cantidad_disponible: number }[]>`
-    EXEC dbo.sp_registrar_ejemplar
-      @libro_id = ${libroId}, @sucursal_id = ${sucursal.id}, @empleado_id = ${empleadoId},
-      @codigo_barras = ${d.codigo_barras}, @ubicacion = ${d.ubicacion || null}, @precio_adquisicion = ${d.precio_adquisicion ?? null}`;
-  if (!r) throw new ErrorApp(500, 'EJEMPLAR_SIN_RESULTADO', 'El procedimiento no devolvió el ejemplar');
-  return { ejemplar_id: r.ejemplar_id, cantidad_disponible: num(r.cantidad_disponible) };
+  const ubicacion = d.ubicacion?.trim() || null;
+  const [r] = await prisma.$queryRaw<{ libro: number; codigo_usado: number; cubiculo_id: number | null }[]>`
+    SELECT (SELECT COUNT(*) FROM dbo.libro l WHERE l.id = ${libroId}) AS libro,
+           (SELECT COUNT(*) FROM dbo.ejemplar e WHERE e.codigo_barras = ${d.codigo_barras}) AS codigo_usado,
+           (SELECT TOP (1) cu.id
+            FROM dbo.cubiculo cu
+              INNER JOIN dbo.estante es ON es.id = cu.estante_id
+            WHERE es.sucursal_id = ${sucursal.id}
+              AND (${ubicacion} IS NULL OR cu.codigo = ${ubicacion} OR CONCAT(es.codigo, N' · ', cu.codigo) = ${ubicacion})
+            ORDER BY es.codigo, cu.codigo) AS cubiculo_id`;
+  if (!num(r?.libro)) throw new ErrorApp(404, 'NO_ENCONTRADO', 'El libro no existe.');
+  if (num(r?.codigo_usado)) throw regla('Ya existe un ejemplar con ese código de barras.');
+  if (!r?.cubiculo_id) {
+    throw regla(ubicacion
+      ? 'La ubicación no existe en la sucursal; use el código del cubículo (ej. C-04).'
+      : 'La sucursal no tiene estantes para ubicar el ejemplar.');
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const [ej] = await tx.$queryRaw<{ id: number }[]>`
+      INSERT INTO dbo.ejemplar (codigo_barras, fecha_adquisicion, precio_adquisicion, libro_id, cubiculo_id, estado_ejemplar_id)
+      OUTPUT INSERTED.id
+      VALUES (${d.codigo_barras}, CAST(GETDATE() AS DATE), ${d.precio_adquisicion ?? null}, ${libroId}, ${r.cubiculo_id}, ${ESTADO_DISPONIBLE})`;
+    const sumado = await tx.$executeRaw`
+      UPDATE dbo.inventariosucursal
+      SET cantidad_disponible = cantidad_disponible + 1, fecha_actualizacion = GETDATE()
+      WHERE sucursal_id = ${sucursal.id} AND libro_id = ${libroId}`;
+    if (sumado === 0) {
+      await tx.$executeRaw`INSERT INTO dbo.inventariosucursal (sucursal_id, libro_id, cantidad_disponible) VALUES (${sucursal.id}, ${libroId}, 1)`;
+    }
+    await tx.$executeRaw`
+      INSERT INTO dbo.movimientoinventario (sucursal_id, libro_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+      VALUES (${sucursal.id}, ${libroId}, ${ej!.id}, ${empleadoId}, N'ENTRADA', 1, ${`Ejemplar nuevo ${d.codigo_barras}`})`;
+    const [inv] = await tx.$queryRaw<{ cantidad_disponible: number }[]>`
+      SELECT i.cantidad_disponible FROM dbo.inventariosucursal i WHERE i.sucursal_id = ${sucursal.id} AND i.libro_id = ${libroId}`;
+    return { ejemplar_id: ej!.id, cantidad_disponible: num(inv?.cantidad_disponible) };
+  });
 }
 
-// sp_cambiar_estado_ejemplar
+// Prestado y Reservado los ponen los préstamos y las reservas, no se eligen aquí.
+// Disponible ↔ Dañado mueve la unidad entre disponibles y dañadas de su sucursal.
 export async function cambiarEstadoEjemplar(ejemplarId: number, estadoId: number) {
-  await prisma.$queryRaw`EXEC dbo.sp_cambiar_estado_ejemplar @ejemplar_id = ${ejemplarId}, @estado_ejemplar_id = ${estadoId}`;
+  const [e] = await prisma.$queryRaw<{ estado: number; libro_id: number; sucursal_id: number | null; existe_estado: number; apartado: number }[]>`
+    SELECT e.estado_ejemplar_id AS estado, e.libro_id, es.sucursal_id,
+           (SELECT COUNT(*) FROM dbo.estadoejemplar ee WHERE ee.id = ${estadoId}) AS existe_estado,
+           (SELECT COUNT(*) FROM dbo.reserva r WHERE r.ejemplar_id = e.id AND r.estado = N'PENDIENTE') AS apartado
+    FROM dbo.ejemplar e
+      LEFT JOIN dbo.cubiculo cu ON cu.id = e.cubiculo_id
+      LEFT JOIN dbo.estante es ON es.id = cu.estante_id
+    WHERE e.id = ${ejemplarId}`;
+  if (!e) throw new ErrorApp(404, 'NO_ENCONTRADO', 'El ejemplar no existe.');
+  if (!num(e.existe_estado)) throw regla('El estado no existe.');
+  if (estadoId === e.estado) return null;
+  if (estadoId === ESTADO_PRESTADO || estadoId === ESTADO_RESERVADO) throw regla('Prestado y Reservado los pone el sistema con los préstamos y las reservas.');
+  if (e.estado === ESTADO_PRESTADO) throw regla('El ejemplar está prestado; registre su devolución primero.');
+  if (e.estado === ESTADO_RESERVADO && num(e.apartado)) throw regla('El ejemplar está apartado para una reserva pendiente.');
+
+  const aDanado = e.estado === ESTADO_DISPONIBLE && estadoId === ESTADO_DANADO;
+  const aDisponible = e.estado === ESTADO_DANADO && estadoId === ESTADO_DISPONIBLE;
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`UPDATE dbo.ejemplar SET estado_ejemplar_id = ${estadoId} WHERE id = ${ejemplarId}`;
+    if (e.sucursal_id !== null && (aDanado || aDisponible)) {
+      await tx.$executeRaw`
+        UPDATE dbo.inventariosucursal
+        SET cantidad_disponible = CASE WHEN ${aDanado ? 1 : 0} = 1 THEN IIF(cantidad_disponible > 0, cantidad_disponible - 1, 0) ELSE cantidad_disponible + 1 END,
+            cantidad_danada = CASE WHEN ${aDanado ? 1 : 0} = 1 THEN cantidad_danada + 1 ELSE IIF(cantidad_danada > 0, cantidad_danada - 1, 0) END,
+            fecha_actualizacion = GETDATE()
+        WHERE sucursal_id = ${e.sucursal_id} AND libro_id = ${e.libro_id}`;
+    }
+  });
   return null;
 }
 
@@ -253,17 +417,26 @@ export async function incidenciasLibro(libroId: number): Promise<Incidencia[]> {
   return filas.map((i) => ({ ...i, fecha_reporte: fechaHora(i.fecha_reporte)!, fecha_resolucion: fechaHora(i.fecha_resolucion) }));
 }
 
+// Queda ABIERTA
 export async function reportarIncidencia(d: ReportarIncidencia, empleadoId: number) {
+  const [e] = await prisma.$queryRaw<{ id: number }[]>`SELECT e.id FROM dbo.ejemplar e WHERE e.id = ${d.ejemplar_id}`;
+  if (!e) throw new ErrorApp(404, 'NO_ENCONTRADO', 'El ejemplar no existe.');
   const [r] = await prisma.$queryRaw<{ incidencia_id: number }[]>`
-    EXEC dbo.sp_registrar_incidencia
-      @ejemplar_id = ${d.ejemplar_id}, @empleado_id = ${empleadoId},
-      @tipo_incidencia = ${d.tipo_incidencia}, @descripcion = ${d.descripcion}`;
-  if (!r) throw new ErrorApp(500, 'INCIDENCIA_SIN_RESULTADO', 'El procedimiento no devolvió la incidencia');
-  return r;
+    INSERT INTO dbo.incidenciaejemplar (ejemplar_id, empleado_id, tipo_incidencia, descripcion, estado)
+    OUTPUT INSERTED.id AS incidencia_id
+    VALUES (${d.ejemplar_id}, ${empleadoId}, ${d.tipo_incidencia.trim()}, ${d.descripcion.trim()}, N'ABIERTA')`;
+  return r!;
 }
 
+// ABIERTA → EN PROCESO → RESUELTA (con fecha). Una resuelta ya no cambia.
 export async function cambiarEstadoIncidencia(incidenciaId: number, estado: EstadoIncidencia) {
-  await prisma.$queryRaw`EXEC dbo.sp_actualizar_incidencia @incidencia_id = ${incidenciaId}, @estado = ${estado}`;
+  const [i] = await prisma.$queryRaw<{ estado: string }[]>`SELECT i.estado FROM dbo.incidenciaejemplar i WHERE i.id = ${incidenciaId}`;
+  if (!i) throw new ErrorApp(404, 'NO_ENCONTRADO', 'La incidencia no existe.');
+  if (i.estado === 'RESUELTA') throw regla('La incidencia ya está resuelta.');
+  await prisma.$executeRaw`
+    UPDATE dbo.incidenciaejemplar
+    SET estado = ${estado}, fecha_resolucion = CASE WHEN ${estado} = N'RESUELTA' THEN GETDATE() ELSE NULL END
+    WHERE id = ${incidenciaId}`;
   return null;
 }
 

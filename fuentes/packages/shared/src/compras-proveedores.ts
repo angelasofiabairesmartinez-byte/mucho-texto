@@ -31,7 +31,7 @@ export type Proveedor = {
 const opcional = (max: number, mensaje: string) => z.string().trim().max(max, mensaje).optional();
 
 // POST /api/proveedores y PUT /api/proveedores/:id
-// dbo.sp_registrar_proveedor y dbo.sp_editar_proveedor (lista: dbo.vw_proveedores)
+// Lista: dbo.vw_proveedores
 export const DatosProveedor = z.object({
   nombre: z.string().trim().min(3, 'Escribe el nombre del proveedor').max(100, 'Máximo 100 caracteres'),
   telefono: opcional(25, 'Máximo 25 caracteres'),
@@ -41,7 +41,7 @@ export const DatosProveedor = z.object({
 export type DatosProveedor = z.infer<typeof DatosProveedor>;
 
 // DELETE /api/proveedores/:id
-// dbo.sp_eliminar_proveedor: solo si no tiene compras (no se pierde el historial).
+// Solo si no tiene compras (no se pierde el historial).
 
 // ---------- RF-19.2 Nueva compra ----------
 

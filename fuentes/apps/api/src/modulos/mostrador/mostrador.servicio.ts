@@ -572,24 +572,105 @@ export async function registrarCliente(datos: RegistrarCliente, empleadoId: numb
   return { ...r, fecha_vencimiento: dia(r.fecha_vencimiento)! };
 }
 
-// RF-16.3 · sp_editar_cliente
+const regla = (mensaje: string) => new ErrorApp(400, 'REGLA_NEGOCIO', mensaje);
+
+// RF-16.3 · Edita persona, teléfono principal, tipo de cliente y el correo de
+// inicio de sesión en una transacción; cada cambio queda en historialcliente.
 export async function editarCliente(clienteId: number, datos: DatosCliente, empleadoId: number) {
-  await prisma.$queryRaw`
-    EXEC dbo.sp_editar_cliente
-      @cliente_id = ${clienteId},
-      @nombre = ${datos.nombre}, @segundo_nombre = ${datos.segundo_nombre || null},
-      @apellido = ${datos.apellido}, @segundo_apellido = ${datos.segundo_apellido || null},
-      @correo = ${datos.correo.trim().toLowerCase()}, @genero = ${datos.genero ?? null},
-      @fecha_nacimiento = ${datos.fecha_nacimiento ?? null},
-      @telefono = ${datos.telefono}, @tipo_telefono = ${datos.tipo_telefono},
-      @tipo_cliente_id = ${datos.tipo_cliente_id}, @empleado_id = ${empleadoId}`;
+  const actual = await unCliente({ clienteId });
+  const correo = datos.correo.trim().toLowerCase();
+  const nombre = [datos.nombre, datos.segundo_nombre, datos.apellido, datos.segundo_apellido].filter(Boolean).join(' ');
+
+  const [ocupado] = await prisma.$queryRaw<{ id: number }[]>`
+    SELECT p.id
+    FROM dbo.persona p
+      INNER JOIN dbo.cliente c ON c.id = ${clienteId}
+    WHERE p.correo = ${correo} AND p.id <> c.persona_id`;
+  if (ocupado) throw regla('El correo ya lo usa otra persona.');
+
+  const tipos = await tiposCliente();
+  const tipo = tipos.find((t) => t.tipo_cliente_id === datos.tipo_cliente_id);
+  if (!tipo) throw regla('El tipo de cliente no existe.');
+
+  // Qué cambió, para el historial
+  const cambios: { tipo: string; descripcion: string }[] = [];
+  const genero = datos.genero ?? null;
+  const nacimiento = datos.fecha_nacimiento ?? null;
+  if (actual.nombre_completo !== nombre || (actual.genero ?? null) !== genero || dia(actual.fecha_nacimiento) !== nacimiento) {
+    cambios.push({ tipo: 'Actualización de datos personales', descripcion: `Nombre: ${actual.nombre_completo} → ${nombre}` });
+  }
+  if ((actual.correo ?? '') !== correo) {
+    cambios.push({ tipo: 'Actualización de correo', descripcion: `Correo: ${actual.correo ?? 'sin correo'} → ${correo}` });
+  }
+  if (actual.telefono !== datos.telefono || actual.tipo_telefono !== datos.tipo_telefono) {
+    cambios.push({ tipo: 'Actualización de teléfono', descripcion: `Teléfono: ${actual.telefono ?? 'ninguno'} → ${datos.telefono} (${datos.tipo_telefono})` });
+  }
+  if (actual.tipo_cliente_id !== datos.tipo_cliente_id) {
+    cambios.push({ tipo: 'Cambio de tipo de cliente', descripcion: `Tipo de cliente: ${actual.tipo_cliente} → ${tipo.nombre}` });
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const [cli] = await tx.$queryRaw<{ persona_id: number }[]>`SELECT c.persona_id FROM dbo.cliente c WHERE c.id = ${clienteId}`;
+    const persona_id = cli!.persona_id;
+    await tx.$executeRaw`
+      UPDATE dbo.persona
+      SET nombre = ${datos.nombre}, segundo_nombre = ${datos.segundo_nombre || null},
+          apellido = ${datos.apellido}, segundo_apellido = ${datos.segundo_apellido || null},
+          correo = ${correo}, genero = ${genero}, fecha_nacimiento = ${nacimiento}
+      WHERE id = ${persona_id}`;
+
+    // El correo también es el de inicio de sesión
+    await tx.$executeRaw`
+      UPDATE au
+      SET email = ${correo}
+      FROM dbo.auth_user au
+        INNER JOIN dbo.usuario u ON u.id = au.usuarioId
+      WHERE u.persona_id = ${persona_id} AND au.email <> ${correo}`;
+
+    const telefono = await tx.$executeRaw`
+      UPDATE dbo.telefono
+      SET numero = ${datos.telefono}, tipo = ${datos.tipo_telefono}
+      WHERE id = (SELECT TOP (1) t.id FROM dbo.telefono t WHERE t.persona_id = ${persona_id} ORDER BY t.id)`;
+    if (telefono === 0) {
+      await tx.$executeRaw`INSERT INTO dbo.telefono (numero, persona_id, tipo) VALUES (${datos.telefono}, ${persona_id}, ${datos.tipo_telefono})`;
+    }
+
+    await tx.$executeRaw`UPDATE dbo.cliente SET tipo_cliente_id = ${datos.tipo_cliente_id} WHERE id = ${clienteId}`;
+
+    for (const c of cambios) {
+      await tx.$executeRaw`
+        INSERT INTO dbo.historialcliente (cliente_id, empleado_id, tipo_cambio, descripcion)
+        VALUES (${clienteId}, ${empleadoId}, ${c.tipo}, ${c.descripcion.slice(0, 250)})`;
+    }
+  });
   return detalleCliente(clienteId);
 }
 
-// RF-16.4 · sp_eliminar_cliente (baja: no borra su historial)
+// RF-16.4 · Baja del cliente: no se borran filas (su historial se conserva).
+// Desactiva su usuario, suspende sus credenciales y cierra sus sesiones.
 export async function eliminarCliente(clienteId: number, empleadoId: number) {
-  await prisma.$queryRaw`
-    EXEC dbo.sp_eliminar_cliente @cliente_id = ${clienteId}, @empleado_id = ${empleadoId}`;
+  const c = await unCliente({ clienteId });
+  if (c.prestamos_activos > 0) throw regla('El cliente tiene préstamos abiertos; debe devolverlos antes de la baja.');
+  if (c.multas_pendientes > 0) throw regla('El cliente tiene multas pendientes; debe pagarlas antes de la baja.');
+  const [reserva] = await prisma.$queryRaw<{ id: number }[]>`
+    SELECT TOP (1) r.id FROM dbo.reserva r WHERE r.cliente_id = ${clienteId} AND r.estado = N'PENDIENTE'`;
+  if (reserva) throw regla('El cliente tiene reservas pendientes; cancélelas antes de la baja.');
+
+  await prisma.$transaction(async (tx) => {
+    const [cli] = await tx.$queryRaw<{ persona_id: number }[]>`SELECT c.persona_id FROM dbo.cliente c WHERE c.id = ${clienteId}`;
+    const persona_id = cli!.persona_id;
+    await tx.$executeRaw`UPDATE dbo.usuario SET estado = 0 WHERE persona_id = ${persona_id}`;
+    await tx.$executeRaw`UPDATE dbo.credencial SET estado = N'SUSPENDIDA' WHERE cliente_id = ${clienteId} AND estado = N'ACTIVA'`;
+    await tx.$executeRaw`
+      DELETE s
+      FROM dbo.auth_session s
+        INNER JOIN dbo.auth_user au ON au.id = s.userId
+        INNER JOIN dbo.usuario u ON u.id = au.usuarioId
+      WHERE u.persona_id = ${persona_id}`;
+    await tx.$executeRaw`
+      INSERT INTO dbo.historialcliente (cliente_id, empleado_id, tipo_cambio, descripcion)
+      VALUES (${clienteId}, ${empleadoId}, N'Baja del cliente', N'Usuario desactivado y credenciales suspendidas.')`;
+  });
   return null;
 }
 

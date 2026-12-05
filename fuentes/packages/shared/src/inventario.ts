@@ -76,8 +76,8 @@ export type LibroInventario = {
 
 // RF-17.1 Registro de libros · RF-17.2 Edición
 // POST /api/libros y PUT /api/libros/:id
-// dbo.sp_registrar_libro y dbo.sp_editar_libro (escriben en edicion, libro,
-// librocategoria y libroautor; un autor que no existe se crea). DELETE: dbo.sp_eliminar_libro.
+// La API escribe en edicion, libro, librocategoria y libroautor en una transacción;
+// un autor que no existe se crea. DELETE: solo un libro sin ejemplares ni historial.
 const texto = (min: number, max: number, vacio: string) =>
   z.string().trim().min(min, vacio).max(max, `Máximo ${max} caracteres`);
 
@@ -130,7 +130,7 @@ export type Ejemplar = {
   precio_adquisicion: number | null;
 };
 
-// POST /api/libros/:id/ejemplares · se agrega en la sucursal del empleado (dbo.sp_registrar_ejemplar)
+// POST /api/libros/:id/ejemplares · se agrega en la sucursal del empleado
 // ubicacion: el cubículo ("C-04" o "EST-04 · C-04"); sin ubicación queda en el primero de la sucursal.
 export const NuevoEjemplar = z.object({
   codigo_barras: z.string().trim().regex(/^\d{8,40}$/, 'Solo números (8 a 40 dígitos)'),
@@ -155,7 +155,7 @@ export type Incidencia = {
   empleado: string;
 };
 
-// POST /api/incidencias · dbo.sp_registrar_incidencia (PATCH: dbo.sp_actualizar_incidencia)
+// POST /api/incidencias · queda ABIERTA (PATCH cambia su estado)
 export const ReportarIncidencia = z.object({
   ejemplar_id: z.number({ error: 'Elige el ejemplar' }).int().positive('Elige el ejemplar'),
   tipo_incidencia: z.enum(TIPOS_INCIDENCIA, { error: 'Elige el tipo' }),

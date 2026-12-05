@@ -45,24 +45,41 @@ async function unProveedor(id: number) {
   return aProveedor(p);
 }
 
+const regla = (mensaje: string) => new ErrorApp(400, 'REGLA_NEGOCIO', mensaje);
+const limpio = (v?: string | null) => v?.trim() || null;
+
+async function nombreLibre(nombre: string, id: number | null) {
+  const [usado] = await prisma.$queryRaw<{ id: number }[]>`
+    SELECT TOP (1) p.id FROM dbo.proveedor p WHERE p.nombre = ${nombre} AND p.id <> ${id ?? 0}`;
+  if (usado) throw regla('Ya existe un proveedor con ese nombre.');
+}
+
 export async function registrarProveedor(d: DatosProveedor) {
-  const [r] = await prisma.$queryRaw<{ proveedor_id: number }[]>`
-    EXEC dbo.sp_registrar_proveedor
-      @nombre = ${d.nombre}, @telefono = ${d.telefono || null}, @correo = ${d.correo || null}, @direccion = ${d.direccion || null}`;
-  if (!r) throw new ErrorApp(500, 'PROVEEDOR_SIN_RESULTADO', 'El procedimiento no devolvió el proveedor');
-  return unProveedor(r.proveedor_id);
+  const nombre = d.nombre.trim();
+  await nombreLibre(nombre, null);
+  const [r] = await prisma.$queryRaw<{ id: number }[]>`
+    INSERT INTO dbo.proveedor (nombre, telefono, correo, direccion)
+    OUTPUT INSERTED.id
+    VALUES (${nombre}, ${limpio(d.telefono)}, ${limpio(d.correo)}, ${limpio(d.direccion)})`;
+  return unProveedor(r!.id);
 }
 
 export async function editarProveedor(id: number, d: DatosProveedor) {
-  await prisma.$queryRaw`
-    EXEC dbo.sp_editar_proveedor
-      @proveedor_id = ${id}, @nombre = ${d.nombre}, @telefono = ${d.telefono || null},
-      @correo = ${d.correo || null}, @direccion = ${d.direccion || null}`;
+  await unProveedor(id);
+  const nombre = d.nombre.trim();
+  await nombreLibre(nombre, id);
+  await prisma.$executeRaw`
+    UPDATE dbo.proveedor
+    SET nombre = ${nombre}, telefono = ${limpio(d.telefono)}, correo = ${limpio(d.correo)}, direccion = ${limpio(d.direccion)}
+    WHERE id = ${id}`;
   return unProveedor(id);
 }
 
+// Un proveedor con compras no se borra, para no perder el historial
 export async function eliminarProveedor(id: number) {
-  await prisma.$queryRaw`EXEC dbo.sp_eliminar_proveedor @proveedor_id = ${id}`;
+  const p = await unProveedor(id);
+  if (p.compras > 0) throw regla('El proveedor tiene compras registradas; no se puede borrar para no perder el historial.');
+  await prisma.$executeRaw`DELETE FROM dbo.proveedor WHERE id = ${id}`;
   return null;
 }
 

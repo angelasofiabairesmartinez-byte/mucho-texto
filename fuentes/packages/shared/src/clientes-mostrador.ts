@@ -15,7 +15,7 @@ export type EstadoCredencial = (typeof ESTADOS_CREDENCIAL)[number];
 const opcional = (max: number) => z.string().trim().max(max, `Máximo ${max} caracteres`).optional();
 
 // PUT /api/clientes/:id  (RF-16.3) · los mismos datos que pide el registro
-// dbo.sp_editar_cliente
+// Transacción en la API; cada cambio queda en historialcliente
 export const DatosCliente = z.object({
   nombre: z.string().trim().min(1, 'Escribe el nombre').max(60, 'Máximo 60 caracteres'),
   segundo_nombre: opcional(60),
@@ -89,7 +89,7 @@ export type ClienteDetalle = ClienteFila &
   };
 
 // DELETE /api/clientes/:id  (RF-16.4)
-// dbo.sp_eliminar_cliente: baja (usuario inactivo y credencial suspendida); solo si
+// Baja (usuario inactivo y credencial suspendida); solo si
 // no tiene préstamos abiertos, multas ni reservas pendientes. No se borra su historial.
 
 // GET /api/clientes/:id/historial  (RF-16.6 · dbo.fn_historial_cliente)

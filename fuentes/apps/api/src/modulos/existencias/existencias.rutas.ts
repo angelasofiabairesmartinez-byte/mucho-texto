@@ -54,7 +54,7 @@ rutasExistencias.get('/inventario/libros', requiereRol(...ROLES), async (req, re
   res.json({ ok: true, data: await librosInventario(empleadoDe(req), ConsultaLibros.parse(req.query)) });
 });
 
-documentar({ metodo: 'post', ruta: '/api/libros', modulo: MODULO, cuerpo: DatosLibro, codigoExito: 201, resumen: 'Registrar un libro (RF-17.1 · sp_registrar_libro)' });
+documentar({ metodo: 'post', ruta: '/api/libros', modulo: MODULO, cuerpo: DatosLibro, codigoExito: 201, resumen: 'Registrar un libro' });
 rutasExistencias.post('/libros', requiereRol(...ROLES), async (req, res) => {
   res.status(201).json({ ok: true, data: await registrarLibro(DatosLibro.parse(req.body)) });
 });
@@ -65,13 +65,13 @@ rutasExistencias.get('/libros/:id/inventario', requiereRol(...ROLES), async (req
   res.json({ ok: true, data: await detalleLibro(id) });
 });
 
-documentar({ metodo: 'put', ruta: '/api/libros/:id', modulo: MODULO, params: ParametroId, cuerpo: DatosLibro, resumen: 'Editar un libro (RF-17.2 · sp_editar_libro)' });
+documentar({ metodo: 'put', ruta: '/api/libros/:id', modulo: MODULO, params: ParametroId, cuerpo: DatosLibro, resumen: 'Editar un libro' });
 rutasExistencias.put('/libros/:id', requiereRol(...ROLES), async (req, res) => {
   const { id } = ParametroId.parse(req.params);
   res.json({ ok: true, data: await editarLibro(id, DatosLibro.parse(req.body)) });
 });
 
-documentar({ metodo: 'delete', ruta: '/api/libros/:id', modulo: MODULO, params: ParametroId, resumen: 'Eliminar un libro sin ejemplares ni historial (RF-17.2 · sp_eliminar_libro)' });
+documentar({ metodo: 'delete', ruta: '/api/libros/:id', modulo: MODULO, params: ParametroId, resumen: 'Eliminar un libro sin ejemplares ni historial' });
 rutasExistencias.delete('/libros/:id', requiereRol(...ROLES), async (req, res) => {
   const { id } = ParametroId.parse(req.params);
   res.json({ ok: true, data: await eliminarLibro(id) });
@@ -85,7 +85,7 @@ rutasExistencias.get('/libros/:id/ejemplares', requiereRol(...ROLES), async (req
 
 documentar({
   metodo: 'post', ruta: '/api/libros/:id/ejemplares', modulo: MODULO, params: ParametroId, cuerpo: NuevoEjemplar, codigoExito: 201,
-  resumen: 'Agregar un ejemplar en la sucursal del empleado; suma 1 al stock (RF-17.4 · sp_registrar_ejemplar)',
+  resumen: 'Agregar un ejemplar en la sucursal del empleado; suma 1 al stock',
 });
 rutasExistencias.post('/libros/:id/ejemplares', requiereRol(...ROLES), async (req, res) => {
   const { id } = ParametroId.parse(req.params);
@@ -94,7 +94,7 @@ rutasExistencias.post('/libros/:id/ejemplares', requiereRol(...ROLES), async (re
 
 documentar({
   metodo: 'patch', ruta: '/api/ejemplares/:id', modulo: MODULO, params: ParametroId, cuerpo: CambiarEstadoEjemplar,
-  resumen: 'Cambiar el estado de un ejemplar (RF-17.4 · sp_cambiar_estado_ejemplar)',
+  resumen: 'Cambiar el estado de un ejemplar',
 });
 rutasExistencias.patch('/ejemplares/:id', requiereRol(...ROLES), async (req, res) => {
   const { id } = ParametroId.parse(req.params);
@@ -108,14 +108,14 @@ rutasExistencias.get('/libros/:id/incidencias', requiereRol(...ROLES), async (re
   res.json({ ok: true, data: await incidenciasLibro(id) });
 });
 
-documentar({ metodo: 'post', ruta: '/api/incidencias', modulo: MODULO, cuerpo: ReportarIncidencia, codigoExito: 201, resumen: 'Reportar una incidencia (RF-17.5 · sp_registrar_incidencia)' });
+documentar({ metodo: 'post', ruta: '/api/incidencias', modulo: MODULO, cuerpo: ReportarIncidencia, codigoExito: 201, resumen: 'Reportar una incidencia' });
 rutasExistencias.post('/incidencias', requiereRol(...ROLES), async (req, res) => {
   res.status(201).json({ ok: true, data: await reportarIncidencia(ReportarIncidencia.parse(req.body), empleadoDe(req)) });
 });
 
 documentar({
   metodo: 'patch', ruta: '/api/incidencias/:id', modulo: MODULO, params: ParametroId, cuerpo: CambiarEstadoIncidencia,
-  resumen: 'Cambiar el estado de una incidencia (RF-17.5 · sp_actualizar_incidencia)',
+  resumen: 'Cambiar el estado de una incidencia',
 });
 rutasExistencias.patch('/incidencias/:id', requiereRol(...ROLES), async (req, res) => {
   const { id } = ParametroId.parse(req.params);

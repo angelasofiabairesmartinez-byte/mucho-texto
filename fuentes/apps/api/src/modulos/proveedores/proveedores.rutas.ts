@@ -62,18 +62,18 @@ rutasProveedores.get('/proveedores', requiereRol(...ROLES), async (req, res) => 
   res.json({ ok: true, data: await listarProveedores(texto) });
 });
 
-documentar({ metodo: 'post', ruta: '/api/proveedores', modulo: MODULO, cuerpo: DatosProveedor, codigoExito: 201, resumen: 'Registrar un proveedor (sp_registrar_proveedor)' });
+documentar({ metodo: 'post', ruta: '/api/proveedores', modulo: MODULO, cuerpo: DatosProveedor, codigoExito: 201, resumen: 'Registrar un proveedor' });
 rutasProveedores.post('/proveedores', requiereRol(...ROLES), async (req, res) => {
   res.status(201).json({ ok: true, data: await registrarProveedor(DatosProveedor.parse(req.body)) });
 });
 
-documentar({ metodo: 'put', ruta: '/api/proveedores/:id', modulo: MODULO, params: ParametroId, cuerpo: DatosProveedor, resumen: 'Editar un proveedor (sp_editar_proveedor)' });
+documentar({ metodo: 'put', ruta: '/api/proveedores/:id', modulo: MODULO, params: ParametroId, cuerpo: DatosProveedor, resumen: 'Editar un proveedor' });
 rutasProveedores.put('/proveedores/:id', requiereRol(...ROLES), async (req, res) => {
   const { id } = ParametroId.parse(req.params);
   res.json({ ok: true, data: await editarProveedor(id, DatosProveedor.parse(req.body)) });
 });
 
-documentar({ metodo: 'delete', ruta: '/api/proveedores/:id', modulo: MODULO, params: ParametroId, resumen: 'Eliminar un proveedor sin compras (sp_eliminar_proveedor)' });
+documentar({ metodo: 'delete', ruta: '/api/proveedores/:id', modulo: MODULO, params: ParametroId, resumen: 'Eliminar un proveedor sin compras' });
 rutasProveedores.delete('/proveedores/:id', requiereRol(...ROLES), async (req, res) => {
   const { id } = ParametroId.parse(req.params);
   res.json({ ok: true, data: await eliminarProveedor(id) });

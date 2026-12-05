@@ -228,7 +228,7 @@ export type Lectura = {
 export type PaginaTexto = { numero: number; texto: string };
 
 // PATCH /api/mi-cuenta/biblioteca-digital/:recursoId/progreso · RF-10.2
-// Ya la publica Bloque 2 (dbo.sp_guardar_progreso_lectura).
+// Ya la publica Bloque 2 (transacción en la API).
 
 // POST /api/mi-cuenta/biblioteca-digital/:recursoId/notas · RF-10.5, RF-10.6
 export const CrearNota = z.object({

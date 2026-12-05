@@ -30,7 +30,7 @@ export function useProveedores(texto = '') {
   });
 }
 
-// RF-19.1 · dbo.sp_registrar_proveedor
+// RF-19.1
 export function useRegistrarProveedor() {
   const qc = useQueryClient();
   return useMutation({
@@ -39,7 +39,7 @@ export function useRegistrarProveedor() {
   });
 }
 
-// RF-19.1 · dbo.sp_editar_proveedor
+// RF-19.1
 export function useEditarProveedor(id: number) {
   const qc = useQueryClient();
   return useMutation({
@@ -48,7 +48,7 @@ export function useEditarProveedor(id: number) {
   });
 }
 
-// RF-19.1 · dbo.sp_eliminar_proveedor: un proveedor con compras no se borra
+// RF-19.1 · Un proveedor con compras no se borra
 export function useEliminarProveedor() {
   const qc = useQueryClient();
   return useMutation({

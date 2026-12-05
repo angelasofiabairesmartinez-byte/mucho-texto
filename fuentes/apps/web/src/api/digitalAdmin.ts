@@ -29,7 +29,7 @@ export function useTrabajo(trabajoId: string | null) {
   });
 }
 
-// RF-20.5 Retirar contenido (dbo.sp_retirar_recurso_digital).
+// RF-20.5 Retirar contenido.
 export function useRetirarRecurso() {
   const qc = useQueryClient();
   return useMutation({
