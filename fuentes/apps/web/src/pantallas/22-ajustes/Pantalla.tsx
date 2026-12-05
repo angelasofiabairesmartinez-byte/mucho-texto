@@ -3,7 +3,6 @@
 // RF-22.4 Catálogos · RF-22.5 Sucursales · RF-22.6 Guardar cambios
 // Todo se edita en un BORRADOR (como un documento sin guardar): nada cambia en la
 // base de datos hasta pulsar "Guardar cambios", que manda todo junto.
-// MOCK por ahora: ver src/api/ajustes.ts (cada hook dice cómo conectarlo).
 import { useEffect, useState } from 'react';
 import {
   CATALOGOS,

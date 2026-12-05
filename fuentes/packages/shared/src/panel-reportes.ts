@@ -6,10 +6,8 @@ import type { LibroRanking } from './catalogo.js';
 // Pantalla 18 · Panel de reportes del gerente (Bloque 4)
 // Reutiliza los contratos que ya existen para las rutas de reportes
 // (ventas por canal, inventario por sucursal y ranking de libros).
-// Lo demás (indicadores y los reportes en forma de tabla) es una
-// PROPUESTA para Bloque 2 sobre las mismas vistas; mientras no
-// existan, la app usa datos de prueba (// MOCK en
-// apps/web/src/api/panelReportes.ts).
+// Los indicadores y los reportes en forma de tabla salen de las mismas
+// vistas (modulos/panel en la API).
 // ============================================================
 
 // RF-18.2 · Filtro. Los meses van como AAAA-MM, igual que vw_ventas_por_canal.periodo.

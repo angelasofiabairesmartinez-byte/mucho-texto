@@ -4,7 +4,6 @@ import type { LibroResumen } from './catalogo.js';
 // ============================================================
 // Contratos de las rutas del cliente para las pantallas 01 y 03.
 // Bloque 2 implementa las rutas devolviendo EXACTAMENTE estas formas.
-// Mientras tanto, la app usa datos de prueba (// MOCK en src/api/).
 // ============================================================
 
 // GET /api/clientes/yo/inicio · Pantalla 01 (RF-01.3, RF-01.4, RF-01.7)
