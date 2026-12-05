@@ -55,7 +55,8 @@ export type LibroFicha = LibroResumen & {
 };
 
 // POST /api/prestamos/solicitudes · RF-03.3
-export const SolicitarPrestamo = z.object({ libroId: z.number().int().positive() });
+// sucursalId: dónde lo retira el cliente (si no la elige, la que tenga más ejemplares)
+export const SolicitarPrestamo = z.object({ libroId: z.number().int().positive(), sucursalId: z.number().int().positive().optional() });
 export type SolicitarPrestamo = z.infer<typeof SolicitarPrestamo>;
 export type SolicitudRegistrada = { prestamos_activos: number; limite_prestamos: number; plazo_dias: number };
 

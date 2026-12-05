@@ -19,12 +19,13 @@ function useInvalidarFicha(id: number) {
   };
 }
 
-// RF-03.3 Solicitar préstamo: aparta un ejemplar para retirarlo en la sucursal.
+// RF-03.3 Solicitar préstamo: aparta un ejemplar en la sucursal que elige el cliente.
 export type SolicitudConRetiro = SolicitudRegistrada & { sucursal: string; fecha_limite_retiro: string };
 export function useSolicitarPrestamo(id: number) {
   const invalidar = useInvalidarFicha(id);
   return useMutation({
-    mutationFn: () => pedir<SolicitudConRetiro>('/prestamos/solicitudes', { method: 'POST', body: JSON.stringify({ libroId: id }) }),
+    mutationFn: (sucursalId: number) =>
+      pedir<SolicitudConRetiro>('/prestamos/solicitudes', { method: 'POST', body: JSON.stringify({ libroId: id, sucursalId }) }),
     onSuccess: invalidar,
   });
 }

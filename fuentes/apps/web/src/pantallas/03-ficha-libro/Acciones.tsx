@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import type { LibroFicha } from '@muchotexto/shared';
 import { useReservar, useSolicitarPrestamo } from '../../api/ficha';
@@ -7,6 +8,16 @@ import { Mensaje } from '../../ui/Mensaje';
 
 // RF-03.3 Solicitar préstamo · RF-03.4 Bloqueo por límite · RF-03.5 Reservar
 // RF-03.6 Comprar · RF-03.7 Leer y escuchar
+
+// La última sucursal elegida se recuerda en este navegador.
+const CLAVE_SUCURSAL = 'muchotexto.sucursal';
+function sucursalGuardada(): number | null {
+  try {
+    return Number(localStorage.getItem(CLAVE_SUCURSAL)) || null;
+  } catch {
+    return null;
+  }
+}
 export function Acciones({ libro }: { libro: LibroFicha }) {
   const solicitar = useSolicitarPrestamo(libro.libro_id);
   const reservar = useReservar(libro.libro_id);
@@ -17,6 +28,19 @@ export function Acciones({ libro }: { libro: LibroFicha }) {
   const audio = libro.recursos.find((r) => r.tipo === 'A');
   const enCarrito = carrito.items.some((i) => i.libro_id === libro.libro_id);
   const secundario = 'rounded-md border border-stone-300 bg-white px-4 py-2 text-center text-sm font-medium hover:bg-stone-50';
+  const [sucursalId, setSucursalId] = useState<number | null>(() => {
+    const guardada = sucursalGuardada();
+    return libro.disponibilidad.some((d) => d.sucursal_id === guardada) ? guardada : null;
+  });
+
+  function elegir(id: number | null) {
+    setSucursalId(id);
+    try {
+      if (id) localStorage.setItem(CLAVE_SUCURSAL, String(id));
+    } catch {
+      // sin almacenamiento: solo no se recuerda
+    }
+  }
 
   return (
     <div className="space-y-3">
@@ -24,10 +48,28 @@ export function Acciones({ libro }: { libro: LibroFicha }) {
         <Mensaje>Inicia sesión para pedir prestado, reservar o comprar.</Mensaje>
       ) : disponibles > 0 ? (
         <>
+          {/* El cliente elige dónde retirarlo */}
+          {cliente.puede_prestar && !cliente.reserva_pendiente && !solicitar.isSuccess && (
+            <label className="block text-sm">
+              <span className="mb-1 block text-stone-600">¿Dónde lo retiras?</span>
+              <select
+                className="w-full rounded-md border border-stone-300 bg-white px-3 py-2"
+                value={sucursalId ?? ''}
+                onChange={(e) => elegir(e.target.value ? Number(e.target.value) : null)}
+              >
+                <option value="">Elige una sucursal</option>
+                {libro.disponibilidad.map((d) => (
+                  <option key={d.sucursal_id} value={d.sucursal_id}>
+                    {d.sucursal} ({d.disponibles} {d.disponibles === 1 ? 'disponible' : 'disponibles'})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <Boton
             className="w-full"
-            disabled={!cliente.puede_prestar || cliente.reserva_pendiente || solicitar.isPending || solicitar.isSuccess}
-            onClick={() => solicitar.mutate()}
+            disabled={!cliente.puede_prestar || cliente.reserva_pendiente || sucursalId === null || solicitar.isPending || solicitar.isSuccess}
+            onClick={() => sucursalId !== null && solicitar.mutate(sucursalId)}
           >
             {solicitar.isPending ? 'Solicitando…' : solicitar.isSuccess || cliente.reserva_pendiente ? 'Préstamo solicitado' : 'Solicitar préstamo'}
           </Boton>

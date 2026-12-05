@@ -76,8 +76,8 @@ rutasCuenta.post('/libros/:id/resenas', requiereRol('Cliente'), async (req, res)
 // RF-03.3 Solicitar un préstamo en línea (dbo.sp_solicitar_prestamo)
 documentar({ metodo: 'post', ruta: '/api/prestamos/solicitudes', modulo: MODULO, resumen: 'Solicitar un préstamo en línea', cuerpo: SolicitarPrestamo, codigoExito: 201 });
 rutasCuenta.post('/prestamos/solicitudes', requiereRol('Cliente'), async (req, res) => {
-  const { libroId } = SolicitarPrestamo.parse(req.body);
-  res.status(201).json({ ok: true, data: await solicitarPrestamo(clienteDe(req), libroId) });
+  const { libroId, sucursalId } = SolicitarPrestamo.parse(req.body);
+  res.status(201).json({ ok: true, data: await solicitarPrestamo(clienteDe(req), libroId, sucursalId ?? null) });
 });
 
 // RF-04.2, RF-04.4, RF-04.5 Opciones de compra del carrito
