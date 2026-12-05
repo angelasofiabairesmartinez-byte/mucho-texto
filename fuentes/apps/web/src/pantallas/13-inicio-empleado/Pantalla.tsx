@@ -38,7 +38,7 @@ const saludo = () => {
 
 export function InicioEmpleado() {
   const sesion = useSesion();
-  const inicio = useInicioEmpleado(sesion.nombre);
+  const inicio = useInicioEmpleado();
 
   // RF-13.2 Accesos rápidos: pantallas del mostrador y la administración que el rol puede abrir
   const accesos = menu.filter((m) => (m.grupo === 'Empleado' || m.grupo === 'Administración') && m.ruta !== '/empleado' && puedeAbrir(m.ruta, sesion.rol));

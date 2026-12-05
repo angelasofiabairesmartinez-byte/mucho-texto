@@ -22,7 +22,7 @@ documentar({
 
 rutasVentas.post(
   '/ventas',
-  requiereRol('Bibliotecario', 'Operador de préstamos', 'Administrador'),
+  requiereRol('Cajero', 'Vendedor', 'Administrador'),
   async (req, res) => {
     const empleadoId = req.usuario?.empleadoId;
 
