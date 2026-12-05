@@ -2,9 +2,7 @@ import { z } from 'zod';
 
 // ============================================================
 // Pantalla 21 · Usuarios y bitácora (Bloque 4)
-// Contratos de las rutas que usa la pantalla. Son una PROPUESTA para
-// Bloque 2; mientras no existan, la app usa datos de prueba
-// (// MOCK en apps/web/src/api/usuariosBitacora.ts).
+// Contratos de las rutas que usa la pantalla (modulos/usuarios en la API).
 // Tablas: dbo.usuario, dbo.rol, dbo.empleado, dbo.persona, dbo.cargo,
 // dbo.auditoria (y auth_user / auth_account de Better Auth para la contraseña).
 // ============================================================

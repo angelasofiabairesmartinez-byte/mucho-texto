@@ -2,9 +2,7 @@ import { z } from 'zod';
 
 // ============================================================
 // Pantalla 22 · Ajustes (Bloque 4)
-// Contratos de las rutas que usa la pantalla. Son una PROPUESTA para
-// Bloque 2; mientras no existan, la app usa datos de prueba
-// (// MOCK en apps/web/src/api/ajustes.ts).
+// Contratos de las rutas que usa la pantalla (modulos/ajustes en la API).
 // La pantalla trabaja sobre un BORRADOR: nada se guarda hasta pulsar
 // "Guardar cambios" (RF-22.6), que manda solo las filas cambiadas en una
 // sola petición; la API las guarda en UNA transacción y deja cada cambio

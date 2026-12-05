@@ -4,7 +4,6 @@ import { z } from 'zod';
 // Contratos de las rutas "mi cuenta" para las pantallas 04, 05, 06,
 // 08, 09 y 10. Bloque 2 implementa las rutas devolviendo EXACTAMENTE
 // estas formas (pueden armarse con las vistas que ya existen).
-// Mientras tanto, la app usa datos de prueba (// MOCK en src/api/).
 // ============================================================
 
 // ---------- Pantalla 04 · Carrito y pago ----------

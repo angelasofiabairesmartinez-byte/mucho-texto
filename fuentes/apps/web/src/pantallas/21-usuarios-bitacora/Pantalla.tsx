@@ -2,7 +2,6 @@
 // RF-21.1 Listar cuentas · RF-21.2 Crear cuenta · RF-21.3 Cambiar rol
 // RF-21.4 Activar o desactivar · RF-21.5 Restablecer contraseña
 // RF-21.6 Empleados · RF-21.7 Bitácora
-// MOCK por ahora: ver src/api/usuariosBitacora.ts (cada hook dice cómo conectarlo).
 import { useState } from 'react';
 import { useOpcionesUsuarios } from '../../api/usuariosBitacora';
 import { Mensaje } from '../../ui/Mensaje';

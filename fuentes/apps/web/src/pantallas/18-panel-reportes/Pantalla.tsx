@@ -1,7 +1,6 @@
 // Pantalla 18 · Panel de reportes del gerente (Bloque 4)
 // RF-18.1 Indicadores · RF-18.2 Filtro · RF-18.3 Unidades por sucursal
 // RF-18.4 Ranking de libros · RF-18.5 Reportes (los 5 de la entrega) · RF-18.6 Ir a mostrador
-// MOCK por ahora: ver src/api/panelReportes.ts (cada hook dice cómo conectarlo).
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { CanalFiltro, FiltroPanel } from '@muchotexto/shared';
