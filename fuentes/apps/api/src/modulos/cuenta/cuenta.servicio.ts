@@ -272,10 +272,14 @@ export async function crearResena(clienteId: number, libroId: number, datos: Cre
 }
 
 // RF-03.3 Solicitud de préstamo en línea (dbo.sp_solicitar_prestamo).
-export async function solicitarPrestamo(clienteId: number, libroId: number): Promise<SolicitudRegistrada & { sucursal: string; fecha_limite_retiro: string }> {
+export async function solicitarPrestamo(
+  clienteId: number,
+  libroId: number,
+  sucursalId: number | null,
+): Promise<SolicitudRegistrada & { sucursal: string; fecha_limite_retiro: string }> {
   const [fila] = await prisma.$queryRaw<
     { reserva_id: number; sucursal: string; fecha_limite_retiro: Date; prestamos_activos: number; limite_prestamos: number; plazo_dias: number }[]
-  >`EXEC dbo.sp_solicitar_prestamo @cliente_id = ${clienteId}, @libro_id = ${libroId}`;
+  >`EXEC dbo.sp_solicitar_prestamo @cliente_id = ${clienteId}, @libro_id = ${libroId}, @sucursal_id = ${sucursalId}`;
   if (!fila) throw new ErrorApp(500, 'SIN_RESULTADO', 'No se pudo registrar la solicitud.');
   return {
     prestamos_activos: num(fila.prestamos_activos),
