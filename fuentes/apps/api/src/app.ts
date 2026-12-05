@@ -7,7 +7,7 @@ import { toNodeHandler } from 'better-auth/node';
 import { manejarErrores, noEncontrado } from './compartido/errores.js';
 import { rutasCatalogo } from './modulos/catalogo/catalogo.rutas.js';
 import { rutasPrestamos } from './modulos/prestamos/prestamos.rutas.js';
-import { auth } from './compartido/auth.js';
+import { auth, googleActivo } from './compartido/auth.js';
 import { rutasClientes } from './modulos/clientes/clientes.rutas.js';
 import { rutasDigital } from './modulos/digital/digital.rutas.js';
 import { requiereRol, requiereSesion } from './compartido/rol.js';
@@ -41,6 +41,11 @@ app.get('/api/salud', async (_req, res) => {
 });
 
 // Comprueba si la identidad autenticada ya tiene un perfil interno.
+// Qué formas de iniciar sesión hay (la pantalla 02 esconde Google si no está configurado)
+app.get('/api/sesion/proveedores', (_req, res) => {
+  res.json({ ok: true, data: { google: googleActivo } });
+});
+
 app.get('/api/registro/estado', requiereSesion(), async (req, res) => {
   const cuenta = await prisma.auth_user.findUnique({
     where: { id: req.identidad!.authUserId },

@@ -7,6 +7,9 @@ import { registrarAuditoria } from './auditoria.js';
 const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 
+// Sin las dos claves en el .env no se ofrece el inicio con Google
+export const googleActivo = Boolean(googleClientId && googleClientSecret);
+
 
 export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
