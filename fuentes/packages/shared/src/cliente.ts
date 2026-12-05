@@ -68,7 +68,7 @@ export const EsquemaReservaCreada = z.object({
 
 export type ReservaCreada = z.infer<typeof EsquemaReservaCreada>;
 
-// PUT / DELETE /api/clientes/yo/deseos/:libroId · RF-03.8
+// PUT / DELETE /api/mi-cuenta/deseos/:libroId · RF-03.8
 export type EstadoDeseo = { en_lista_deseos: boolean };
 
 // POST /api/libros/:id/resenas · RF-03.9

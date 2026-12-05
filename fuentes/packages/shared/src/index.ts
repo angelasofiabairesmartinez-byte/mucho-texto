@@ -11,3 +11,4 @@ export * from './clientes-mostrador.js';
 export * from './inventario.js';
 export * from './audiolibros.js';
 export * from './caja.js';
+export * from './avisos.js';
