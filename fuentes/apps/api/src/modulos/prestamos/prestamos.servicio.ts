@@ -85,3 +85,44 @@ export async function registrarDevolucion(
     multa_total: multaTotal,
   };
 }
+
+import type {
+  ParametroPrestamo,
+  ResultadoRenovacionPrestamo,
+} from '@muchotexto/shared';
+
+type FilaPrestamoRenovado = {
+  prestamo_id: number;
+  fecha_vencimiento: Date | string;
+  estado_prestamo_id: number;
+  numero_renovaciones: number;
+};
+
+export async function renovarPrestamo(
+  d: ParametroPrestamo
+): Promise<ResultadoRenovacionPrestamo> {
+  const filas = await prisma.$queryRaw<FilaPrestamoRenovado[]>`
+    EXEC dbo.sp_renovar_prestamo
+      @prestamo_id = ${d.prestamoId}
+  `;
+
+  const fila = filas[0];
+
+  if (!fila) {
+    throw new ErrorApp(
+      500,
+      'RENOVACION_SIN_RESULTADO',
+      'El procedimiento no devolvió los datos del préstamo renovado'
+    );
+  }
+
+  return {
+    prestamo_id: fila.prestamo_id,
+    fecha_vencimiento:
+      fila.fecha_vencimiento instanceof Date
+        ? fila.fecha_vencimiento.toISOString()
+        : fila.fecha_vencimiento,
+    estado_prestamo_id: fila.estado_prestamo_id,
+    numero_renovaciones: fila.numero_renovaciones,
+  };
+}

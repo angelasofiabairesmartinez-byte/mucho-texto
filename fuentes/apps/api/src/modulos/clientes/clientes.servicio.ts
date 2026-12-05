@@ -3,7 +3,14 @@ import { prisma } from '../../compartido/db.js';
 import { randomBytes } from 'node:crypto';
 import { hashPassword } from 'better-auth/crypto';
 import { ErrorApp } from '../../compartido/errores.js';
-import type { CompletarRegistroCliente, ReservaCreada } from '@muchotexto/shared';
+import type {
+  CompletarRegistroCliente,
+  ReservaCreada,
+  ReservaCancelada,
+  ParametroPagoMulta,
+  RegistrarPagoMulta,
+  PagoMultaRegistrado,
+} from '@muchotexto/shared';
 
 export type PrestamoVigente = {
   cliente_id: number;
@@ -446,6 +453,44 @@ export async function obtenerReservasPendientes(
   `;
 }
 
+export async function cancelarReserva(
+  clienteId: number,
+  reservaId: number,
+): Promise<ReservaCancelada> {
+  const reservas = await prisma.$queryRaw<{ reserva_id: number }[]>`
+    SELECT TOP 1
+      CAST(reserva_id AS INT) AS reserva_id
+    FROM dbo.vw_reservas_pendientes
+    WHERE reserva_id = ${reservaId}
+      AND cliente_id = ${clienteId};
+  `;
+
+  if (reservas.length === 0) {
+    throw new ErrorApp(
+      404,
+      'RESERVA_NO_ENCONTRADA',
+      'La reserva no existe o no pertenece al cliente',
+    );
+  }
+
+  const filas = await prisma.$queryRaw<ReservaCancelada[]>`
+    EXEC dbo.sp_cancelar_reserva
+      @reserva_id = ${reservaId};
+  `;
+
+  const fila = filas[0];
+
+  if (!fila) {
+    throw new ErrorApp(
+      500,
+      'CANCELACION_SIN_RESULTADO',
+      'El procedimiento no devolvió los datos de la cancelación',
+    );
+  }
+
+  return fila;
+}
+
 
 export type CredencialClienteInactiva = {
   cliente_id: number;
@@ -634,4 +679,58 @@ export async function crearReserva(
   }
 
   return fila;
+}
+
+type FilaPagoMulta = {
+  pago_multa_id: number;
+  saldo_pendiente: number;
+  estado_multa: 'PENDIENTE' | 'PAGADA';
+};
+
+export async function registrarPagoMulta(
+  clienteId: number,
+  parametros: ParametroPagoMulta,
+  datos: RegistrarPagoMulta,
+): Promise<PagoMultaRegistrado> {
+  const propiedad = await prisma.$queryRaw<{ existe: number }[]>`
+    SELECT 1 AS existe
+    FROM dbo.multa m
+    INNER JOIN dbo.detalleprestamo dp
+      ON dp.id = m.detalle_prestamo_id
+    INNER JOIN dbo.prestamo p
+      ON p.id = dp.prestamo_id
+    WHERE m.id = ${parametros.multaId}
+      AND p.cliente_id = ${clienteId};
+  `;
+
+  if (propiedad.length === 0) {
+    throw new ErrorApp(
+      404,
+      'MULTA_NO_ENCONTRADA',
+      'La multa no existe o no pertenece al cliente',
+    );
+  }
+
+  const filas = await prisma.$queryRaw<FilaPagoMulta[]>`
+    EXEC dbo.sp_registrar_pago_multa
+      @multa_id = ${parametros.multaId},
+      @monto = ${datos.monto},
+      @forma_pago_id = ${datos.formaPagoId};
+  `;
+
+  const fila = filas[0];
+
+  if (!fila) {
+    throw new ErrorApp(
+      500,
+      'PAGO_MULTA_SIN_RESULTADO',
+      'El procedimiento no devolvió los datos del pago',
+    );
+  }
+
+  return {
+    pago_multa_id: Number(fila.pago_multa_id),
+    saldo_pendiente: Number(fila.saldo_pendiente),
+    estado_multa: fila.estado_multa,
+  };
 }
