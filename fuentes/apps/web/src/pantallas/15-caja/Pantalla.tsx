@@ -1,7 +1,6 @@
 // Pantalla 15 · Caja (Bloque 4)
 // RF-15.1 Agregar libros · RF-15.2 Cliente de la venta · RF-15.3 Descuentos e impuestos
 // RF-15.4 Formas de pago · RF-15.5 Cobrar y emitir factura · RF-15.6 Cobro de multas
-// MOCK por ahora: ver src/api/caja.ts (cada hook dice cómo conectarlo).
 import { useState } from 'react';
 import { useOpcionesCaja } from '../../api/caja';
 import { Mensaje } from '../../ui/Mensaje';

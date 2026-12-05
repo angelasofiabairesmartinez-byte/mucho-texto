@@ -13,7 +13,7 @@ export function useEscucha(recursoId: number) {
   });
 }
 
-// RF-11.6 Guardar el segundo exacto (dbo.sp_guardar_progreso_lectura).
+// RF-11.6 Guardar el segundo exacto.
 export function useGuardarPosicion(recursoId: number) {
   return useMutation({
     mutationFn: (segundo: number) =>

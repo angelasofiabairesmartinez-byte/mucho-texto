@@ -9,6 +9,7 @@ import { RUTA_ARCHIVOS_AUDIO, nombreVoz, type Escucha, type MiBiblioteca, type G
 import { ALMACEN } from '../../compartido/almacen.js';
 import { prisma } from '../../compartido/db.js';
 import { ErrorApp } from '../../compartido/errores.js';
+import { retirarRecursoDigital } from '../digital/digital.servicio.js';
 import { codificarMp3, narrar } from './voz.js';
 
 // Carpeta donde se guardan los MP3 (no se sube al repo).
@@ -86,7 +87,7 @@ async function generar(trabajoId: string, libroId: number, pedido: Pedido) {
 
     // Si se pidió reemplazar, el audiolibro anterior se retira justo antes de publicar el nuevo.
     const anterior = pedido.reemplazar ? await audioActivo(libroId) : null;
-    if (anterior) await prisma.$queryRaw`EXEC dbo.sp_retirar_recurso_digital @recurso_digital_id = ${anterior.id}`;
+    if (anterior) await retirarRecursoDigital(anterior.id);
 
     const duracion = Math.max(1, Math.round(segundos));
     const [fila] = await prisma.$queryRaw<{ recurso_digital_id: number; capitulos: number }[]>`

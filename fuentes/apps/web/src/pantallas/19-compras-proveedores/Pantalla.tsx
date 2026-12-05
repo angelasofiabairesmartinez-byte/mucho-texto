@@ -1,7 +1,6 @@
 // Pantalla 19 · Compras y proveedores (Bloque 4)
 // RF-19.1 Gestión de proveedores · RF-19.2 Nueva compra
 // RF-19.3 Registrar compra · RF-19.4 Compras recientes
-// MOCK por ahora: ver src/api/comprasProveedores.ts (cada hook dice cómo conectarlo).
 import { useState } from 'react';
 import { useOpcionesCompras } from '../../api/comprasProveedores';
 import { Mensaje } from '../../ui/Mensaje';

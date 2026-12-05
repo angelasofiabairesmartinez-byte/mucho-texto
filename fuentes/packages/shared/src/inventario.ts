@@ -24,11 +24,9 @@ export type MovimientoInventarioRegistrado = z.infer<
 >;
 // ============================================================
 // Pantalla 17 · Catálogo e inventario (Bloque 4)
-// Contratos de las rutas que usa la pantalla. Bloque 2 implementa las
-// rutas devolviendo EXACTAMENTE estas formas. Los movimientos siguen
-// dbo.sp_registrar_movimiento_inventario (documentacion/contratos-sp.md).
-// Mientras no existan las rutas, la app usa datos de prueba
-// (// MOCK en apps/web/src/api/inventario.ts).
+// Contratos de las rutas que usa la pantalla (modulos/existencias en la API).
+// Los movimientos siguen dbo.sp_registrar_movimiento_inventario
+// (documentacion/contratos-sp.md).
 // ============================================================
 
 // Debajo de este número de unidades disponibles, un libro tiene "poco stock"
@@ -53,6 +51,7 @@ export type OpcionesInventario = {
   idiomas: Opcion[];
   formatos: Opcion[];
   estados_ejemplar: Opcion[]; // dbo.estadoejemplar
+  ubicaciones: Opcion[]; // cubículos de la sucursal del empleado: "EST-04 · C-04"
 };
 
 // GET /api/inventario/libros?texto=&categoria_id=&solo=  · RF-17.3 (vw_inventario_libros)
@@ -77,8 +76,8 @@ export type LibroInventario = {
 
 // RF-17.1 Registro de libros · RF-17.2 Edición
 // POST /api/libros y PUT /api/libros/:id
-// PROPUESTA a Bloque 1: todavía no hay SP para registrar o editar un libro
-// (escribe en libro, edicion, libroautor y librocategoria).
+// La API escribe en edicion, libro, librocategoria y libroautor en una transacción;
+// un autor que no existe se crea. DELETE: solo un libro sin ejemplares ni historial.
 const texto = (min: number, max: number, vacio: string) =>
   z.string().trim().min(min, vacio).max(max, `Máximo ${max} caracteres`);
 
@@ -132,7 +131,7 @@ export type Ejemplar = {
 };
 
 // POST /api/libros/:id/ejemplares · se agrega en la sucursal del empleado
-// PROPUESTA a Bloque 1: no hay SP para registrar un ejemplar.
+// ubicacion: el cubículo ("C-04" o "EST-04 · C-04"); sin ubicación queda en el primero de la sucursal.
 export const NuevoEjemplar = z.object({
   codigo_barras: z.string().trim().regex(/^\d{8,40}$/, 'Solo números (8 a 40 dígitos)'),
   ubicacion: z.string().trim().max(40, 'Máximo 40 caracteres').optional(),
@@ -156,7 +155,7 @@ export type Incidencia = {
   empleado: string;
 };
 
-// POST /api/incidencias · PROPUESTA a Bloque 1: no hay SP para reportar una incidencia.
+// POST /api/incidencias · queda ABIERTA (PATCH cambia su estado)
 export const ReportarIncidencia = z.object({
   ejemplar_id: z.number({ error: 'Elige el ejemplar' }).int().positive('Elige el ejemplar'),
   tipo_incidencia: z.enum(TIPOS_INCIDENCIA, { error: 'Elige el tipo' }),

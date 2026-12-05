@@ -217,7 +217,7 @@ model edicion {
   id               Int          @id(map: "PK_edicion") @default(autoincrement())
   numero_edicion   String?      @db.NVarChar(30)
   anio_publicacion Decimal?     @db.Decimal(4, 0)
-  isbn             String?      @unique(map: "UQ_edicion_isbn") @db.NVarChar(20)
+  isbn             String?      @db.NVarChar(20) // único cuando no es NULL: índice filtrado UX_edicion_isbn
   editorial_id     Int
   idioma_id        Int
   formato_libro_id Int
@@ -264,11 +264,13 @@ model empleado {
   fecha_contratacion   DateTime               @db.Date
   persona_id           Int                    @unique(map: "UQ_empleado_persona_id")
   cargo_id             Int
+  sucursal_id          Int?
   compraproveedor      compraproveedor[]
   credencial           credencial[]
   devolucion           devolucion[]
   cargo                cargo                  @relation(fields: [cargo_id], references: [id], onUpdate: NoAction, map: "fk_empleado_cargo")
   persona              persona                @relation(fields: [persona_id], references: [id], onUpdate: NoAction, map: "fk_empleado_persona")
+  sucursal             sucursal?              @relation(fields: [sucursal_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_empleado_sucursal")
   factura              factura[]
   historialcliente     historialcliente[]
   historialprestamo    historialprestamo[]
@@ -277,6 +279,7 @@ model empleado {
   prestamo             prestamo[]
 
   @@index([cargo_id], map: "IX_empleado_cargo_id")
+  @@index([sucursal_id], map: "IX_empleado_sucursal_id")
 }
 
 model estadoejemplar {
@@ -436,6 +439,7 @@ model libro {
   libroautor         libroautor[]
   librocategoria     librocategoria[]
   listadeseo         listadeseo[]
+  movimientoinventario movimientoinventario[]
   recursodigital     recursodigital[]
   resenalibro        resenalibro[]
   reserva            reserva[]
@@ -480,16 +484,19 @@ model listadeseo {
 model movimientoinventario {
   id               Int       @id(map: "PK_movimientoinventario") @default(autoincrement())
   sucursal_id      Int
+  libro_id         Int?
   ejemplar_id      Int?
   empleado_id      Int
   tipo_movimiento  String    @db.NVarChar(30)
   fecha_movimiento DateTime  @default(now(), map: "DF_movimientoinventario_fecha_movimiento")
   cantidad         Int
   observacion      String?   @db.NVarChar(250)
+  libro            libro?    @relation(fields: [libro_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_movinventario_libro")
   ejemplar         ejemplar? @relation(fields: [ejemplar_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_movinventario_ejemplar")
   empleado         empleado  @relation(fields: [empleado_id], references: [id], onUpdate: NoAction, map: "fk_movinventario_empleado")
   sucursal         sucursal  @relation(fields: [sucursal_id], references: [id], onUpdate: NoAction, map: "fk_movinventario_sucursal")
 
+  @@index([libro_id], map: "IX_movimientoinventario_libro_id")
   @@index([ejemplar_id], map: "IX_movimientoinventario_ejemplar_id")
   @@index([empleado_id], map: "IX_movimientoinventario_empleado_id")
   @@index([sucursal_id], map: "IX_movimientoinventario_sucursal_id")
@@ -559,7 +566,7 @@ model persona {
   segundo_nombre   String?    @db.NVarChar(60)
   apellido         String     @db.NVarChar(60)
   segundo_apellido String?    @db.NVarChar(60)
-  correo           String?    @unique(map: "UQ_persona_correo") @db.NVarChar(120)
+  correo           String?    @db.NVarChar(120) // único cuando no es NULL: índice filtrado UX_persona_correo
   genero           String?    @db.NChar(1)
   fecha_nacimiento DateTime?  @db.Date
   autor            autor?
@@ -683,6 +690,7 @@ model sucursal {
   nombre               String                 @db.NVarChar(80)
   direccion            String                 @db.NVarChar(180)
   telefono             String?                @db.NVarChar(25)
+  empleado             empleado[]
   estante              estante[]
   inventariosucursal   inventariosucursal[]
   movimientoinventario movimientoinventario[]

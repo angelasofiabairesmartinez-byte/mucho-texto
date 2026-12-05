@@ -61,11 +61,14 @@ CREATE TABLE dbo.persona (
     genero NCHAR(1) NULL,
     fecha_nacimiento DATE NULL,
     CONSTRAINT PK_persona PRIMARY KEY (id),
-    CONSTRAINT UQ_persona_correo UNIQUE (correo),
     CONSTRAINT CK_persona_genero CHECK (genero IS NULL OR genero IN (N'M', N'F'))
 );
 
 GO
+
+-- Único solo cuando hay correo: una restricción UNIQUE permite un solo NULL
+-- (los autores, por ejemplo, no tienen correo)
+CREATE UNIQUE INDEX UX_persona_correo ON dbo.persona (correo) WHERE correo IS NOT NULL;
 
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Guarda los datos personales comunes de clientes, empleados y autores.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'persona';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador único de la persona.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'persona', @level2type = N'COLUMN', @level2name = N'id';
@@ -85,6 +88,7 @@ CREATE TABLE dbo.empleado (
     fecha_contratacion DATE NOT NULL,
     persona_id INT NOT NULL,
     cargo_id INT NOT NULL,
+    sucursal_id INT NULL,
     CONSTRAINT PK_empleado PRIMARY KEY (id),
     CONSTRAINT UQ_empleado_codigo_empleado UNIQUE (codigo_empleado),
     CONSTRAINT UQ_empleado_persona_id UNIQUE (persona_id),
@@ -95,12 +99,14 @@ CREATE TABLE dbo.empleado (
 GO
 
 CREATE INDEX IX_empleado_cargo_id ON dbo.empleado (cargo_id);
+CREATE INDEX IX_empleado_sucursal_id ON dbo.empleado (sucursal_id);
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Registra a las personas que trabajan en la biblioteca o librería.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'empleado';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador único del registro.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'empleado', @level2type = N'COLUMN', @level2name = N'id';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Código único asignado al empleado.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'empleado', @level2type = N'COLUMN', @level2name = N'codigo_empleado';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Fecha en que comenzó la relación laboral del empleado.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'empleado', @level2type = N'COLUMN', @level2name = N'fecha_contratacion';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador de la persona relacionada con este registro.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'empleado', @level2type = N'COLUMN', @level2name = N'persona_id';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador del cargo asignado al empleado.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'empleado', @level2type = N'COLUMN', @level2name = N'cargo_id';
+EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Sucursal donde trabaja el empleado (la llave foránea se crea en 014_sucursal.sql).', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'empleado', @level2type = N'COLUMN', @level2name = N'sucursal_id';
 GO
 
 -- >>> DDL/004_rol.sql
@@ -345,6 +351,10 @@ EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Dirección
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Número telefónico de contacto.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'sucursal', @level2type = N'COLUMN', @level2name = N'telefono';
 GO
 
+-- empleado se crea antes que sucursal: su llave foránea a sucursal se agrega aquí.
+ALTER TABLE dbo.empleado ADD CONSTRAINT fk_empleado_sucursal FOREIGN KEY (sucursal_id) REFERENCES dbo.sucursal (id);
+GO
+
 -- >>> DDL/015_estante.sql
 CREATE TABLE dbo.estante (
     id INT IDENTITY(1,1) NOT NULL,
@@ -473,7 +483,6 @@ CREATE TABLE dbo.edicion (
     idioma_id INT NOT NULL,
     formato_libro_id INT NOT NULL,
     CONSTRAINT PK_edicion PRIMARY KEY (id),
-    CONSTRAINT UQ_edicion_isbn UNIQUE (isbn),
     CONSTRAINT fk_edicion_editorial FOREIGN KEY (editorial_id) REFERENCES dbo.editorial (id),
     CONSTRAINT fk_edicion_formato FOREIGN KEY (formato_libro_id) REFERENCES dbo.formatolibro (id),
     CONSTRAINT fk_edicion_idioma FOREIGN KEY (idioma_id) REFERENCES dbo.idioma (id)
@@ -481,6 +490,8 @@ CREATE TABLE dbo.edicion (
 
 GO
 
+-- Único solo cuando hay ISBN: una restricción UNIQUE permite un solo NULL
+CREATE UNIQUE INDEX UX_edicion_isbn ON dbo.edicion (isbn) WHERE isbn IS NOT NULL;
 CREATE INDEX IX_edicion_editorial_id ON dbo.edicion (editorial_id);
 CREATE INDEX IX_edicion_idioma_id ON dbo.edicion (idioma_id);
 CREATE INDEX IX_edicion_formato_libro_id ON dbo.edicion (formato_libro_id);
@@ -998,6 +1009,7 @@ GO
 CREATE TABLE dbo.movimientoinventario (
     id INT IDENTITY(1,1) NOT NULL,
     sucursal_id INT NOT NULL,
+    libro_id INT NULL,
     ejemplar_id INT NULL,
     empleado_id INT NOT NULL,
     tipo_movimiento NVARCHAR(30) NOT NULL,
@@ -1005,6 +1017,7 @@ CREATE TABLE dbo.movimientoinventario (
     cantidad INT NOT NULL,
     observacion NVARCHAR(250) NULL,
     CONSTRAINT PK_movimientoinventario PRIMARY KEY (id),
+    CONSTRAINT fk_movinventario_libro FOREIGN KEY (libro_id) REFERENCES dbo.libro (id),
     CONSTRAINT fk_movinventario_ejemplar FOREIGN KEY (ejemplar_id) REFERENCES dbo.ejemplar (id),
     CONSTRAINT fk_movinventario_empleado FOREIGN KEY (empleado_id) REFERENCES dbo.empleado (id),
     CONSTRAINT fk_movinventario_sucursal FOREIGN KEY (sucursal_id) REFERENCES dbo.sucursal (id)
@@ -1013,11 +1026,13 @@ CREATE TABLE dbo.movimientoinventario (
 GO
 
 CREATE INDEX IX_movimientoinventario_sucursal_id ON dbo.movimientoinventario (sucursal_id);
+CREATE INDEX IX_movimientoinventario_libro_id ON dbo.movimientoinventario (libro_id);
 CREATE INDEX IX_movimientoinventario_ejemplar_id ON dbo.movimientoinventario (ejemplar_id);
 CREATE INDEX IX_movimientoinventario_empleado_id ON dbo.movimientoinventario (empleado_id);
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Registra entradas, salidas y ajustes de inventario.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'movimientoinventario';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador único del movimiento de inventario.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'movimientoinventario', @level2type = N'COLUMN', @level2name = N'id';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador de la sucursal donde ocurre el movimiento.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'movimientoinventario', @level2type = N'COLUMN', @level2name = N'sucursal_id';
+EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador del libro cuyo inventario se mueve.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'movimientoinventario', @level2type = N'COLUMN', @level2name = N'libro_id';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador del ejemplar físico relacionado con el movimiento.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'movimientoinventario', @level2type = N'COLUMN', @level2name = N'ejemplar_id';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador del empleado que registra el movimiento.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'movimientoinventario', @level2type = N'COLUMN', @level2name = N'empleado_id';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Tipo de movimiento realizado en el inventario.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'movimientoinventario', @level2type = N'COLUMN', @level2name = N'tipo_movimiento';
@@ -2122,6 +2137,65 @@ GO
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Ventas por mes separadas en tienda y en línea.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'VIEW', @level1name = N'vw_ventas_por_canal';
 GO
 
+-- >>> Vistas/17_vw_compras_proveedor.sql
+CREATE OR ALTER VIEW dbo.vw_compras_proveedor
+AS
+SELECT
+    c.id                                    AS compra_proveedor_id,
+    c.fecha_compra,
+    c.numero_factura,
+    c.proveedor_id,
+    pr.nombre                               AS proveedor,
+    c.empleado_id,
+    CONCAT_WS(' ', pe.nombre, pe.apellido)  AS empleado,
+    ISNULL(d.libros, 0)                     AS libros,
+    ISNULL(d.unidades, 0)                   AS unidades,
+    ISNULL(d.total, 0)                      AS total
+FROM dbo.compraproveedor c
+INNER JOIN dbo.proveedor pr ON pr.id = c.proveedor_id
+INNER JOIN dbo.empleado em  ON em.id = c.empleado_id
+INNER JOIN dbo.persona pe   ON pe.id = em.persona_id
+LEFT JOIN (
+    SELECT dc.compra_proveedor_id,
+           COUNT(*)                         AS libros,
+           SUM(dc.cantidad)                 AS unidades,
+           SUM(dc.cantidad * dc.costo_unitario) AS total
+    FROM dbo.detallecompra dc
+    GROUP BY dc.compra_proveedor_id
+) d ON d.compra_proveedor_id = c.id;
+
+GO
+
+EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Compras a proveedores con su total, libros, unidades y el empleado que las registró.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'VIEW', @level1name = N'vw_compras_proveedor';
+GO
+
+-- >>> Vistas/18_vw_proveedores.sql
+CREATE OR ALTER VIEW dbo.vw_proveedores
+AS
+SELECT
+    pr.id                                   AS proveedor_id,
+    pr.nombre,
+    pr.telefono,
+    pr.correo,
+    pr.direccion,
+    ISNULL(c.compras, 0)                    AS compras,
+    ISNULL(c.total_comprado, 0)             AS total_comprado,
+    c.ultima_compra
+FROM dbo.proveedor pr
+LEFT JOIN (
+    SELECT vc.proveedor_id,
+           COUNT(*)                         AS compras,
+           SUM(vc.total)                    AS total_comprado,
+           MAX(vc.fecha_compra)             AS ultima_compra
+    FROM dbo.vw_compras_proveedor vc
+    GROUP BY vc.proveedor_id
+) c ON c.proveedor_id = pr.id;
+
+GO
+
+EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Proveedores con la cantidad de compras, el total comprado y la fecha de la última compra.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'VIEW', @level1name = N'vw_proveedores';
+GO
+
 -- >>> Funciones/fn_calcular_multa.sql
 /* ============================================================
    Función: dbo.fn_calcular_multa
@@ -2608,92 +2682,6 @@ BEGIN
 END
 GO
 
--- >>> Procedimientos/sp_guardar_progreso_lectura.sql
-/* ============================================================
-   Procedimiento: dbo.sp_guardar_progreso_lectura
-   Autor: Ángela Baires          Fecha: 2026-11-27
-   Descripción: Guarda dónde va el cliente en un libro digital o
-                audiolibro. Si es la primera vez crea el progreso; si no,
-                lo actualiza. Calcula el porcentaje y el capítulo actual.
-   Parámetros: @cliente_id (quien lee o escucha),
-               @recurso_digital_id (libro digital o audiolibro),
-               @posicion (página o segundo actual)
-   Devuelve: progreso_id, posicion_actual, porcentaje, capitulo_numero,
-             capitulo_titulo (NULL si el recurso no tiene capítulos)
-   Errores: 50001 El cliente no existe, 50002 El recurso digital no
-            existe o fue retirado, 50003 La posición no es válida
-   ============================================================ */
-CREATE OR ALTER PROCEDURE dbo.sp_guardar_progreso_lectura
-    @cliente_id INT,
-    @recurso_digital_id INT,
-    @posicion INT
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SET XACT_ABORT ON;
-
-    DECLARE @total INT;
-    DECLARE @porcentaje DECIMAL(5,2);
-    DECLARE @progreso_id INT;
-    DECLARE @capitulo_numero SMALLINT;
-    DECLARE @capitulo_titulo NVARCHAR(150);
-
-    -- 1. Validaciones (antes de escribir nada)
-    IF NOT EXISTS (SELECT 1 FROM dbo.cliente c WHERE c.id = @cliente_id)
-        THROW 50001, N'El cliente no existe.', 1;
-
-    SELECT @total = CASE r.tipo WHEN N'T' THEN r.total_paginas ELSE r.duracion_segundos END
-    FROM dbo.recursodigital r
-    WHERE r.id = @recurso_digital_id AND r.estado = 1;
-
-    IF @@ROWCOUNT = 0
-        THROW 50002, N'El recurso digital no existe o fue retirado.', 1;
-
-    IF @posicion IS NULL OR @posicion < 0 OR (@total IS NOT NULL AND @posicion > @total)
-        THROW 50003, N'La posición no es válida para este recurso.', 1;
-
-    SET @porcentaje = dbo.fn_calcular_porcentaje_progreso(@recurso_digital_id, @posicion);
-
-    -- 2. Escritura dentro de una transacción
-    BEGIN TRY
-        BEGIN TRANSACTION;
-            SELECT @progreso_id = pl.id
-            FROM dbo.progresolectura pl WITH (UPDLOCK, HOLDLOCK)
-            WHERE pl.cliente_id = @cliente_id AND pl.recurso_digital_id = @recurso_digital_id;
-
-            IF @progreso_id IS NULL
-            BEGIN
-                INSERT INTO dbo.progresolectura (cliente_id, recurso_digital_id, posicion_actual, porcentaje)
-                VALUES (@cliente_id, @recurso_digital_id, @posicion, @porcentaje);
-                SET @progreso_id = SCOPE_IDENTITY();
-            END
-            ELSE
-                UPDATE dbo.progresolectura
-                SET posicion_actual = @posicion,
-                    porcentaje = @porcentaje,
-                    fecha_ultima_lectura = GETDATE()
-                WHERE id = @progreso_id;
-        COMMIT TRANSACTION;
-
-        -- 3. Resultado para la API
-        SELECT TOP 1 @capitulo_numero = cr.numero, @capitulo_titulo = cr.titulo
-        FROM dbo.capitulorecurso cr
-        WHERE cr.recurso_digital_id = @recurso_digital_id AND cr.posicion_inicio <= @posicion
-        ORDER BY cr.posicion_inicio DESC;
-
-        SELECT @progreso_id AS progreso_id,
-               @posicion AS posicion_actual,
-               @porcentaje AS porcentaje,
-               @capitulo_numero AS capitulo_numero,
-               @capitulo_titulo AS capitulo_titulo;
-    END TRY
-    BEGIN CATCH
-        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
-        THROW;
-    END CATCH
-END
-GO
-
 -- >>> Procedimientos/sp_publicar_texto_digital.sql
 /* ============================================================
    Procedimiento: dbo.sp_publicar_texto_digital
@@ -3105,6 +3093,7 @@ GO
             50003 La sucursal no existe, 50004 Debe indicar al menos un
             libro, 50005 Uno de los libros no existe, 50006 La cantidad
             y el costo deben ser mayores a cero
+   Modificado: Ángela Baires, 2026-12-05 (guarda el libro_id del movimiento)
    ============================================================ */
 CREATE OR ALTER PROCEDURE dbo.sp_registrar_compra_proveedor
     @proveedor_id INT,
@@ -3182,8 +3171,8 @@ BEGIN
             WHERE NOT EXISTS (SELECT 1 FROM dbo.inventariosucursal i
                               WHERE i.sucursal_id = @sucursal_id AND i.libro_id = t.libro_id);
 
-            INSERT INTO dbo.movimientoinventario (sucursal_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
-            SELECT @sucursal_id, NULL, @empleado_id, N'ENTRADA', t.cantidad,
+            INSERT INTO dbo.movimientoinventario (sucursal_id, libro_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+            SELECT @sucursal_id, t.libro_id, NULL, @empleado_id, N'ENTRADA', t.cantidad,
                    CONCAT(N'Compra a proveedor ', @compra_id, N', libro ', t.libro_id)
             FROM (SELECT libro_id, SUM(cantidad) AS cantidad FROM @lineas GROUP BY libro_id) t;
         COMMIT TRANSACTION;
@@ -3398,6 +3387,7 @@ GO
             destino no existe, 50008 Un traslado necesita una sucursal de
             destino distinta a la de origen, 50009 El ejemplar no existe
             o no pertenece al libro
+   Modificado: Ángela Baires, 2026-12-05 (guarda el libro_id del movimiento)
    ============================================================ */
 CREATE OR ALTER PROCEDURE dbo.sp_registrar_movimiento_inventario
     @sucursal_id INT,
@@ -3497,8 +3487,8 @@ BEGIN
                     THROW 50006, N'No hay existencias suficientes para la salida.', 1;
             END
 
-            INSERT INTO dbo.movimientoinventario (sucursal_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
-            VALUES (@sucursal_id, @ejemplar_id, @empleado_id, @tipo, @cantidad, @nota);
+            INSERT INTO dbo.movimientoinventario (sucursal_id, libro_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+            VALUES (@sucursal_id, @libro_id, @ejemplar_id, @empleado_id, @tipo, @cantidad, @nota);
             SET @movimiento_id = SCOPE_IDENTITY();
 
             -- Traslado: entrada en la sucursal de destino
@@ -3515,8 +3505,8 @@ BEGIN
                 SET cantidad_disponible = cantidad_disponible + @cantidad
                 WHERE sucursal_id = @sucursal_destino_id AND libro_id = @libro_id;
 
-                INSERT INTO dbo.movimientoinventario (sucursal_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
-                VALUES (@sucursal_destino_id, @ejemplar_id, @empleado_id, @tipo, @cantidad,
+                INSERT INTO dbo.movimientoinventario (sucursal_id, libro_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+                VALUES (@sucursal_destino_id, @libro_id, @ejemplar_id, @empleado_id, @tipo, @cantidad,
                         LEFT(CONCAT(N'Libro ', @libro_id, N': traslado desde sucursal ', @sucursal_id, @extra), 250));
             END
 
@@ -3625,7 +3615,10 @@ GO
    Autor: Ángel Fabricio          Fecha: 2026-11-27
    Descripción: Registra un préstamo de uno o varios ejemplares en una
                 transacción: préstamo Activo a 15 días, detalle, ejemplares
-                en estado Prestado e historial.
+                en estado Prestado e historial. Acepta ejemplares Reservados
+                para este mismo cliente (reserva o solicitud en línea) y deja
+                esas reservas ATENDIDA con el préstamo.
+   Modificado: Ángela Baires, 2026-12-05 (retiro de reservas y solicitudes)
    Parámetros: @cliente_id, @empleado_id, @ejemplares (JSON con ids de
                ejemplar, ej. '[5,12]'), @observacion (opcional)
    Devuelve: prestamo_id, fecha_vencimiento
@@ -3651,6 +3644,7 @@ BEGIN
     DECLARE @estado_prestamo_activo INT = 1;  -- Activo
     DECLARE @estado_disponible INT = (SELECT id FROM dbo.estadoejemplar WHERE nombre = N'Disponible');
     DECLARE @estado_prestado INT = (SELECT id FROM dbo.estadoejemplar WHERE nombre = N'Prestado');
+    DECLARE @estado_reservado INT = (SELECT id FROM dbo.estadoejemplar WHERE nombre = N'Reservado');
     DECLARE @nombre_estado NVARCHAR(30) = (SELECT nombre FROM dbo.estadoprestamo WHERE id = @estado_prestamo_activo);
     DECLARE @prestamo_id INT;
     DECLARE @total INT;
@@ -3697,12 +3691,18 @@ BEGIN
         WHERE c.id = @cliente_id)
         THROW 50004, N'El cliente alcanzó su límite de préstamos.', 1;
 
+    -- Disponible, o Reservado para este cliente (su reserva o solicitud pendiente)
     IF EXISTS (SELECT 1
                FROM @ids i
                WHERE NOT EXISTS (SELECT 1
                                  FROM dbo.ejemplar e
                                  WHERE e.id = i.ejemplar_id
-                                   AND e.estado_ejemplar_id = @estado_disponible))
+                                   AND (e.estado_ejemplar_id = @estado_disponible
+                                        OR (e.estado_ejemplar_id = @estado_reservado
+                                            AND EXISTS (SELECT 1 FROM dbo.reserva r
+                                                        WHERE r.ejemplar_id = e.id
+                                                          AND r.cliente_id = @cliente_id
+                                                          AND r.estado = N'PENDIENTE')))))
         THROW 50005, N'Uno de los ejemplares no está disponible.', 1;
 
     -- 2. Escritura dentro de una transacción
@@ -3716,13 +3716,39 @@ BEGIN
             SELECT @prestamo_id, i.ejemplar_id FROM @ids i;
 
             -- Solo pasan a Prestado los que siguen disponibles (evita choques entre dos cajas)
-            UPDATE dbo.ejemplar
+            UPDATE e
             SET estado_ejemplar_id = @estado_prestado
-            WHERE id IN (SELECT i.ejemplar_id FROM @ids i)
-              AND estado_ejemplar_id = @estado_disponible;
+            FROM dbo.ejemplar e
+            WHERE e.id IN (SELECT i.ejemplar_id FROM @ids i)
+              AND (e.estado_ejemplar_id = @estado_disponible
+                   OR (e.estado_ejemplar_id = @estado_reservado
+                       AND EXISTS (SELECT 1 FROM dbo.reserva r
+                                   WHERE r.ejemplar_id = e.id
+                                     AND r.cliente_id = @cliente_id
+                                     AND r.estado = N'PENDIENTE')));
 
             IF @@ROWCOUNT <> @total
                 THROW 50005, N'Uno de los ejemplares no está disponible.', 1;
+
+            -- Las reservas y solicitudes pendientes del cliente de estos libros quedan atendidas.
+            -- Si alguna tenía apartado otro ejemplar, ese vuelve a Disponible.
+            UPDATE e
+            SET estado_ejemplar_id = @estado_disponible
+            FROM dbo.ejemplar e
+              INNER JOIN dbo.reserva r ON r.ejemplar_id = e.id
+            WHERE r.cliente_id = @cliente_id
+              AND r.estado = N'PENDIENTE'
+              AND e.estado_ejemplar_id = @estado_reservado
+              AND e.id NOT IN (SELECT i.ejemplar_id FROM @ids i)
+              AND r.libro_id IN (SELECT x.libro_id FROM dbo.ejemplar x WHERE x.id IN (SELECT i.ejemplar_id FROM @ids i));
+
+            UPDATE dbo.reserva
+            SET estado = N'ATENDIDA',
+                fecha_atencion = GETDATE(),
+                prestamo_id = @prestamo_id
+            WHERE cliente_id = @cliente_id
+              AND estado = N'PENDIENTE'
+              AND libro_id IN (SELECT x.libro_id FROM dbo.ejemplar x WHERE x.id IN (SELECT i.ejemplar_id FROM @ids i));
 
             INSERT INTO dbo.historialprestamo (prestamo_id, empleado_id, estado_anterior, estado_nuevo, observacion)
             VALUES (@prestamo_id, @empleado_id, NULL, @nombre_estado, N'Préstamo registrado');
@@ -3765,6 +3791,7 @@ GO
             50012 El canal no es válido, 50013 Una forma de pago no puede
             repetirse, 50014 Uno de los libros no tiene precio de venta,
             50015 El monto de cada pago debe ser mayor a cero
+   Modificado: Ángela Baires, 2026-12-05 (guarda el libro_id del movimiento)
    ============================================================ */
 CREATE OR ALTER PROCEDURE dbo.sp_registrar_venta
     @empleado_id INT,
@@ -3943,8 +3970,8 @@ BEGIN
             IF @filas <> (SELECT COUNT(DISTINCT libro_id) FROM @lineas)
                 THROW 50006, N'No hay existencias suficientes en la sucursal.', 1;
 
-            INSERT INTO dbo.movimientoinventario (sucursal_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
-            SELECT @sucursal_id, NULL, @empleado_id, N'SALIDA', t.pedido,
+            INSERT INTO dbo.movimientoinventario (sucursal_id, libro_id, ejemplar_id, empleado_id, tipo_movimiento, cantidad, observacion)
+            SELECT @sucursal_id, t.libro_id, NULL, @empleado_id, N'SALIDA', t.pedido,
                    CONCAT(N'Venta factura ', @factura_id, N', libro ', t.libro_id)
             FROM (SELECT libro_id, SUM(cantidad) AS pedido FROM @lineas GROUP BY libro_id) t;
         COMMIT TRANSACTION;
@@ -4159,58 +4186,6 @@ BEGIN
                @nueva_fecha AS fecha_vencimiento,
                @estado_renovado AS estado_prestamo_id,
                @renovaciones + 1 AS numero_renovaciones;
-    END TRY
-    BEGIN CATCH
-        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
-        THROW;
-    END CATCH
-END
-GO
-
--- >>> Procedimientos/sp_retirar_recurso_digital.sql
-/* ============================================================
-   Procedimiento: dbo.sp_retirar_recurso_digital
-   Autor: Ángela Baires          Fecha: 2026-11-27
-   Descripción: Retira del catálogo un libro digital o audiolibro
-                (estado 0). No borra nada: el progreso, las notas y los
-                capítulos se conservan por si se vuelve a publicar.
-   Parámetros: @recurso_digital_id
-   Devuelve: recurso_digital_id, libro_id, tipo (T: Texto; A: Audio),
-             lectores_afectados (clientes que tenían progreso)
-   Errores: 50001 El recurso digital no existe, 50002 El recurso
-            digital ya estaba retirado
-   ============================================================ */
-CREATE OR ALTER PROCEDURE dbo.sp_retirar_recurso_digital
-    @recurso_digital_id INT
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SET XACT_ABORT ON;
-
-    DECLARE @estado SMALLINT;
-
-    -- 1. Validaciones (antes de escribir nada)
-    SELECT @estado = r.estado FROM dbo.recursodigital r WHERE r.id = @recurso_digital_id;
-
-    IF @estado IS NULL
-        THROW 50001, N'El recurso digital no existe.', 1;
-
-    IF @estado = 0
-        THROW 50002, N'El recurso digital ya estaba retirado.', 1;
-
-    -- 2. Escritura dentro de una transacción
-    BEGIN TRY
-        BEGIN TRANSACTION;
-            UPDATE dbo.recursodigital SET estado = 0 WHERE id = @recurso_digital_id;
-        COMMIT TRANSACTION;
-
-        -- 3. Resultado para la API
-        SELECT r.id AS recurso_digital_id,
-               r.libro_id,
-               r.tipo,
-               (SELECT COUNT(*) FROM dbo.progresolectura pl WHERE pl.recurso_digital_id = r.id) AS lectores_afectados
-        FROM dbo.recursodigital r
-        WHERE r.id = @recurso_digital_id;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
@@ -4768,6 +4743,9 @@ INSERT INTO dbo.sucursal (id, nombre, direccion, telefono) VALUES
   (14, N'Sucursal La Esperanza', N'Barrio El Centro, frente al parque central, La Esperanza', N'+504 2415-7508'),
   (15, N'Sucursal Catacamas', N'Barrio El Centro, frente al parque central, Catacamas', N'+504 2457-6696');
 SET IDENTITY_INSERT dbo.sucursal OFF;
+
+-- Sucursal de cada empleado (30 empleados en 15 sucursales, dos por sucursal)
+UPDATE dbo.empleado SET sucursal_id = ((id - 1) % 15) + 1;
 GO
 
 -- >>> DML/015_estante.sql
@@ -5678,6 +5656,13 @@ INSERT INTO dbo.movimientoinventario (id, sucursal_id, ejemplar_id, empleado_id,
   (29, 15, 15, 15, N'TRASLADO', '2026-07-21 11:43:56', 1, N'Movimiento de tipo traslado registrado.'),
   (30, 11, NULL, 3, N'TRASLADO', '2026-10-07 08:19:47', 46, N'Movimiento de tipo traslado registrado.');
 SET IDENTITY_INSERT dbo.movimientoinventario OFF;
+
+-- Libro de cada movimiento: el de su ejemplar; los que no tienen ejemplar se reparten entre los libros
+UPDATE m
+SET libro_id = e.libro_id
+FROM dbo.movimientoinventario m
+  INNER JOIN dbo.ejemplar e ON e.id = m.ejemplar_id;
+UPDATE dbo.movimientoinventario SET libro_id = ((id - 1) % 30) + 1 WHERE libro_id IS NULL;
 GO
 
 -- >>> DML/043_multa.sql

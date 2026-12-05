@@ -5,7 +5,9 @@
            en esa sucursal y el ejemplar queda Reservado (dentro de una
            transacción que se revierte).
    Caso 2: la misma solicitud otra vez lanza 50004.
-   Caso 3: cliente que no existe (50001).
+   Caso 3: en el mostrador se presta el ejemplar apartado (sp_registrar_prestamo):
+           queda Prestado y la solicitud ATENDIDA con su préstamo.
+   Caso 4: cliente que no existe (50001).
    ============================================================ */
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
@@ -64,7 +66,26 @@ BEGIN TRANSACTION;
         THROW 51085, N'PRUEBA FALLIDA: debía lanzar 50004 con una solicitud repetida.', 1;
 IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
 
--- Caso 3: cliente que no existe (50001)
+-- Caso 3: retirar en el mostrador el ejemplar apartado
+DECLARE @p TABLE (prestamo_id INT, fecha_vencimiento DATE);
+DECLARE @empleado_id INT = (SELECT TOP (1) e.id FROM dbo.empleado e ORDER BY e.id);
+BEGIN TRANSACTION;
+    DELETE FROM @r;
+    INSERT INTO @r EXEC dbo.sp_solicitar_prestamo @cliente_id = @cliente_id, @libro_id = @libro_id, @sucursal_id = @sucursal_id;
+    SELECT @reserva_id = reserva_id FROM @r;
+    SELECT @ejemplar_id = r.ejemplar_id FROM dbo.reserva r WHERE r.id = @reserva_id;
+
+    DECLARE @json NVARCHAR(50) = CONCAT(N'[', @ejemplar_id, N']');
+    INSERT INTO @p EXEC dbo.sp_registrar_prestamo @cliente_id = @cliente_id, @empleado_id = @empleado_id, @ejemplares = @json;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.ejemplar e WHERE e.id = @ejemplar_id AND e.estado_ejemplar_id = 2)
+        THROW 51093, N'PRUEBA FALLIDA: el ejemplar apartado no quedó Prestado.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.reserva r
+                   WHERE r.id = @reserva_id AND r.estado = N'ATENDIDA' AND r.prestamo_id = (SELECT TOP (1) prestamo_id FROM @p))
+        THROW 51094, N'PRUEBA FALLIDA: la solicitud no quedó ATENDIDA con su préstamo.', 1;
+IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+
+-- Caso 4: cliente que no existe (50001)
 SET @num = 0;
 BEGIN TRY
     EXEC dbo.sp_solicitar_prestamo @cliente_id = -1, @libro_id = 1;

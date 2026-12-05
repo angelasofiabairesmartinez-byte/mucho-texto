@@ -1,7 +1,6 @@
 // Pantalla 16 · Clientes y credenciales (Bloque 4)
 // RF-16.1 Registro de clientes · RF-16.2 Búsqueda y filtros · RF-16.3 Edición de clientes
 // RF-16.4 Eliminación de clientes · RF-16.5 Credenciales · RF-16.6 Historial del cliente
-// MOCK por ahora: ver src/api/clientes.ts (cada hook dice cómo conectarlo).
 import { useEffect, useRef, useState } from 'react';
 import { ESTADOS_CREDENCIAL, type FiltrosClientes } from '@muchotexto/shared';
 import { useBuscarPorCarnet, useClientes, useTiposCliente } from '../../api/clientes';

@@ -7,7 +7,6 @@ CREATE TABLE dbo.edicion (
     idioma_id INT NOT NULL,
     formato_libro_id INT NOT NULL,
     CONSTRAINT PK_edicion PRIMARY KEY (id),
-    CONSTRAINT UQ_edicion_isbn UNIQUE (isbn),
     CONSTRAINT fk_edicion_editorial FOREIGN KEY (editorial_id) REFERENCES dbo.editorial (id),
     CONSTRAINT fk_edicion_formato FOREIGN KEY (formato_libro_id) REFERENCES dbo.formatolibro (id),
     CONSTRAINT fk_edicion_idioma FOREIGN KEY (idioma_id) REFERENCES dbo.idioma (id)
@@ -15,6 +14,8 @@ CREATE TABLE dbo.edicion (
 
 GO
 
+-- Único solo cuando hay ISBN: una restricción UNIQUE permite un solo NULL
+CREATE UNIQUE INDEX UX_edicion_isbn ON dbo.edicion (isbn) WHERE isbn IS NOT NULL;
 CREATE INDEX IX_edicion_editorial_id ON dbo.edicion (editorial_id);
 CREATE INDEX IX_edicion_idioma_id ON dbo.edicion (idioma_id);
 CREATE INDEX IX_edicion_formato_libro_id ON dbo.edicion (formato_libro_id);

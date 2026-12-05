@@ -4,8 +4,7 @@ import { z } from 'zod';
 // Pantalla 16 · Clientes y credenciales (Bloque 4)
 // Contratos de las rutas del mostrador para clientes.
 // Los esquemas siguen dbo.sp_registrar_cliente y dbo.sp_renovar_credencial
-// (documentacion/contratos-sp.md). Mientras no existan las rutas,
-// la app usa datos de prueba (// MOCK en src/api/clientes.ts).
+// (documentacion/contratos-sp.md).
 // ============================================================
 
 export const TIPOS_TELEFONO = { P: 'Personal', L: 'Laboral', F: 'Fijo' } as const;
@@ -16,7 +15,7 @@ export type EstadoCredencial = (typeof ESTADOS_CREDENCIAL)[number];
 const opcional = (max: number) => z.string().trim().max(max, `Máximo ${max} caracteres`).optional();
 
 // PUT /api/clientes/:id  (RF-16.3) · los mismos datos que pide el registro
-// PROPUESTA a Bloque 1: todavía no hay SP para editar; podría ser sp_editar_cliente.
+// Transacción en la API; cada cambio queda en historialcliente
 export const DatosCliente = z.object({
   nombre: z.string().trim().min(1, 'Escribe el nombre').max(60, 'Máximo 60 caracteres'),
   segundo_nombre: opcional(60),
@@ -90,8 +89,8 @@ export type ClienteDetalle = ClienteFila &
   };
 
 // DELETE /api/clientes/:id  (RF-16.4)
-// PROPUESTA a Bloque 1: no hay SP; solo se permite si el cliente no tiene
-// préstamos activos ni multas pendientes (no se borra su historial).
+// Baja (usuario inactivo y credencial suspendida); solo si
+// no tiene préstamos abiertos, multas ni reservas pendientes. No se borra su historial.
 
 // GET /api/clientes/:id/historial  (RF-16.6 · dbo.fn_historial_cliente)
 export type MovimientoCliente = {

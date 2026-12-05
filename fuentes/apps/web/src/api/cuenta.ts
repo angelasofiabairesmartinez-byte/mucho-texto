@@ -19,7 +19,7 @@ import type {
 } from '@muchotexto/shared';
 import { ErrorApi, pedir } from './cliente';
 
-// Respuesta de PATCH .../progreso (dbo.sp_guardar_progreso_lectura).
+// Respuesta de PATCH .../progreso.
 // Cuando Bloque 2 una su PR, usar ProgresoLectura de @muchotexto/shared.
 export type ProgresoGuardado = {
   progreso_id: number;
@@ -161,7 +161,7 @@ export function usePaginas(recursoId: number, desde: number, hasta: number, acti
   });
 }
 
-// RF-10.2 Guardar progreso: PATCH /api/mi-cuenta/biblioteca-digital/:recursoId/progreso (dbo.sp_guardar_progreso_lectura).
+// RF-10.2 Guardar progreso: PATCH /api/mi-cuenta/biblioteca-digital/:recursoId/progreso.
 export function useGuardarProgreso(recursoId: number) {
   const qc = useQueryClient();
   return useMutation({

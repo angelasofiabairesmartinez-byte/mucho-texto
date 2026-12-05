@@ -1,8 +1,7 @@
 // Pantalla 09 · Mi biblioteca digital (Bloque 3)
 // RF-09.1 Pestañas · RF-09.2 Progreso por libro · RF-09.3 Continuar
 // RF-09.4 Sincronización · RF-09.5 Disponibles en digital · RF-09.6 Resumen de notas
-// MOCK: datos de prueba hasta que Bloque 2 publique GET /api/mi-cuenta/mis-libros
-// (contrato en packages/shared/src/cuenta.ts).
+// GET /api/mi-cuenta/mis-libros (contrato en packages/shared/src/cuenta.ts).
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { MiBiblioteca as Datos } from '@muchotexto/shared';
