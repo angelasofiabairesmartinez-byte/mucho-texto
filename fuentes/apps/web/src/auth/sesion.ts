@@ -1,5 +1,5 @@
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { authClient } from './auth-client';
 
 type Perfil = {
@@ -15,6 +15,7 @@ type EstadoRegistro = {
 
 export function useSesion() {
   const auth = authClient.useSession();
+  const qc = useQueryClient();
 
   const estadoRegistro = useQuery({
     queryKey: ['estado-registro', auth.data?.user.id],
@@ -72,6 +73,11 @@ export function useSesion() {
         perfil.isPending),
     autenticado: !!auth.data && !!perfil.data,
     error: auth.error ?? estadoRegistro.error ?? perfil.error,
-    cerrarSesion: authClient.signOut,
+    // Al salir se borra lo que se cargó con esa cuenta
+    cerrarSesion: async () => {
+      const resultado = await authClient.signOut();
+      qc.clear();
+      return resultado;
+    },
   };
 }

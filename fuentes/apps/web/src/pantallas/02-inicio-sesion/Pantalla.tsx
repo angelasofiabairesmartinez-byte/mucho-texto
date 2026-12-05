@@ -1,5 +1,6 @@
 
 import { useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
 import { authClient } from '../../auth/auth-client';
 import { Campo } from '../../ui/Campo';
@@ -9,6 +10,7 @@ import { Mensaje } from '../../ui/Mensaje';
 export function PantallaInicioSesion() {
   const navigate = useNavigate();
   const location = useLocation();
+  const qc = useQueryClient();
 
   const [correo, setCorreo] = useState('');
   const [contrasena, setContrasena] = useState('');
@@ -36,6 +38,8 @@ export function PantallaInicioSesion() {
         return;
       }
 
+      // Lo que se cargó sin sesión (ficha, inicio) se vuelve a pedir con la sesión nueva
+      await qc.invalidateQueries();
       navigate(destino, { replace: true });
     } catch {
       setError('No se pudo conectar con el servidor.');
