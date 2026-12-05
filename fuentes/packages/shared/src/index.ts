@@ -16,3 +16,4 @@ export * from './compras-proveedores.js';
 export * from './panel-reportes.js';
 export * from './lectura.js';
 export * from './usuarios-bitacora.js';
+export * from './ajustes.js';
