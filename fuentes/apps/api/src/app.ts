@@ -1,4 +1,4 @@
-import express from 'express';
+﻿import express from 'express';
 import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
 import { prisma } from './compartido/db.js';
@@ -13,6 +13,7 @@ import { rutasDigital } from './modulos/digital/digital.rutas.js';
 import { requiereRol, requiereSesion } from './compartido/rol.js';
 import { rutasCompras } from './modulos/compras/compras.rutas.js';
 import { rutasVentas } from './modulos/ventas/ventas.rutas.js';
+import { rutasInventario } from './modulos/inventario/inventario.rutas.js';
 import { rutasAudiolibros } from './modulos/audiolibros/audiolibros.rutas.js';
 
 export const app = express();
@@ -69,6 +70,7 @@ app.use('/api', rutasPrestamos);
 app.use('/api', rutasClientes);
 app.use('/api', rutasDigital);
 app.use('/api', rutasCompras);
+app.use('/api', rutasInventario);
 app.use('/api', rutasVentas);
 app.use('/api', rutasAudiolibros);
 

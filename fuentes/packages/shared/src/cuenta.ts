@@ -115,8 +115,17 @@ export type MisReservas = {
 };
 
 // POST /api/mi-cuenta/reservas/:reservaId/cancelar · RF-06.4 (dbo.sp_cancelar_reserva)
-export type ReservaCancelada = { reserva_id: number; estado: string };
+export const EsquemaReservaCancelada = z.object({
+  reserva_id: z.number().int().positive(),
+  estado: z.string(),
+});
 
+export type ReservaCancelada = z.infer<typeof EsquemaReservaCancelada>;
+
+// Parámetro DELETE /api/mi-cuenta/reservas/:reservaId
+export const ParametroReserva = z.object({
+  reservaId: z.coerce.number().int().positive(),
+});
 // ---------- Pantalla 08 · Perfil y credencial QR ----------
 
 // GET /api/mi-cuenta/perfil · RF-08.1 a RF-08.4

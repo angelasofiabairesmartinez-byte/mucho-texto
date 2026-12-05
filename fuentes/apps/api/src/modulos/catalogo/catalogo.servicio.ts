@@ -67,4 +67,3 @@ export async function obtenerRankingLibros(): Promise<LibroRanking[]> {
     ORDER BY ranking_general, titulo;
   `;
 }
-
