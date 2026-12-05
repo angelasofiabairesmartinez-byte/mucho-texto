@@ -85,6 +85,7 @@ CREATE TABLE dbo.empleado (
     fecha_contratacion DATE NOT NULL,
     persona_id INT NOT NULL,
     cargo_id INT NOT NULL,
+    sucursal_id INT NULL,
     CONSTRAINT PK_empleado PRIMARY KEY (id),
     CONSTRAINT UQ_empleado_codigo_empleado UNIQUE (codigo_empleado),
     CONSTRAINT UQ_empleado_persona_id UNIQUE (persona_id),
@@ -95,12 +96,14 @@ CREATE TABLE dbo.empleado (
 GO
 
 CREATE INDEX IX_empleado_cargo_id ON dbo.empleado (cargo_id);
+CREATE INDEX IX_empleado_sucursal_id ON dbo.empleado (sucursal_id);
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Registra a las personas que trabajan en la biblioteca o librería.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'empleado';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador único del registro.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'empleado', @level2type = N'COLUMN', @level2name = N'id';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Código único asignado al empleado.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'empleado', @level2type = N'COLUMN', @level2name = N'codigo_empleado';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Fecha en que comenzó la relación laboral del empleado.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'empleado', @level2type = N'COLUMN', @level2name = N'fecha_contratacion';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador de la persona relacionada con este registro.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'empleado', @level2type = N'COLUMN', @level2name = N'persona_id';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identificador del cargo asignado al empleado.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'empleado', @level2type = N'COLUMN', @level2name = N'cargo_id';
+EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Sucursal donde trabaja el empleado (la llave foránea se crea en 014_sucursal.sql).', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'empleado', @level2type = N'COLUMN', @level2name = N'sucursal_id';
 GO
 
 -- >>> DDL/004_rol.sql
@@ -343,6 +346,10 @@ EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Identifica
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Nombre con el que se identifica el registro.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'sucursal', @level2type = N'COLUMN', @level2name = N'nombre';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Dirección física o ubicación de contacto.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'sucursal', @level2type = N'COLUMN', @level2name = N'direccion';
 EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'Número telefónico de contacto.', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'sucursal', @level2type = N'COLUMN', @level2name = N'telefono';
+GO
+
+-- empleado se crea antes que sucursal: su llave foránea a sucursal se agrega aquí.
+ALTER TABLE dbo.empleado ADD CONSTRAINT fk_empleado_sucursal FOREIGN KEY (sucursal_id) REFERENCES dbo.sucursal (id);
 GO
 
 -- >>> DDL/015_estante.sql
@@ -2481,6 +2488,235 @@ BEGIN
 END
 GO
 
+-- >>> Procedimientos/sp_editar_cliente.sql
+/* ============================================================
+   Procedimiento: dbo.sp_editar_cliente
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Edita los datos de un cliente desde el mostrador
+                (RF-16.3) en una transacción: persona, teléfono principal,
+                tipo de cliente y correo de inicio de sesión. Cada cambio
+                queda en historialcliente.
+   Parámetros: @cliente_id, @nombre, @segundo_nombre, @apellido,
+               @segundo_apellido, @correo, @genero (M o F),
+               @fecha_nacimiento, @telefono, @tipo_telefono (P, L o F),
+               @tipo_cliente_id, @empleado_id (quien edita; opcional)
+   Devuelve: cliente_id, cambios (cantidad de datos que cambiaron)
+   Errores: 50001 El cliente no existe, 50002 El correo ya lo usa otra
+            persona, 50003 El tipo de cliente no existe, 50004 El tipo
+            de teléfono no es válido, 50005 El género no es válido,
+            50006 El empleado no existe
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_editar_cliente
+    @cliente_id INT,
+    @nombre NVARCHAR(60),
+    @segundo_nombre NVARCHAR(60) = NULL,
+    @apellido NVARCHAR(60),
+    @segundo_apellido NVARCHAR(60) = NULL,
+    @correo NVARCHAR(120),
+    @genero NCHAR(1) = NULL,
+    @fecha_nacimiento DATE = NULL,
+    @telefono NVARCHAR(25),
+    @tipo_telefono NVARCHAR(1),
+    @tipo_cliente_id INT,
+    @empleado_id INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @persona_id INT;
+    DECLARE @tipo_anterior INT;
+    DECLARE @telefono_id INT;
+    DECLARE @cambios TABLE (tipo_cambio NVARCHAR(50), descripcion NVARCHAR(250));
+
+    -- 1. Validaciones (antes de escribir nada)
+    SELECT @persona_id = c.persona_id, @tipo_anterior = c.tipo_cliente_id
+    FROM dbo.cliente c
+    WHERE c.id = @cliente_id;
+
+    IF @persona_id IS NULL
+        THROW 50001, N'El cliente no existe.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.persona p WHERE p.correo = @correo AND p.id <> @persona_id)
+        THROW 50002, N'El correo ya lo usa otra persona.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.tipocliente tc WHERE tc.id = @tipo_cliente_id)
+        THROW 50003, N'El tipo de cliente no existe.', 1;
+
+    IF @tipo_telefono IS NULL OR @tipo_telefono NOT IN (N'P', N'L', N'F')
+        THROW 50004, N'El tipo de teléfono no es válido; use P, L o F.', 1;
+
+    IF @genero IS NOT NULL AND @genero NOT IN (N'M', N'F')
+        THROW 50005, N'El género no es válido; use M o F.', 1;
+
+    IF @empleado_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM dbo.empleado e WHERE e.id = @empleado_id)
+        THROW 50006, N'El empleado no existe.', 1;
+
+    -- Qué cambió (para el historial)
+    INSERT INTO @cambios (tipo_cambio, descripcion)
+    SELECT N'Actualización de datos personales',
+           LEFT(CONCAT(N'Nombre: ', CONCAT_WS(N' ', p.nombre, p.segundo_nombre, p.apellido, p.segundo_apellido),
+                       N' → ', CONCAT_WS(N' ', @nombre, @segundo_nombre, @apellido, @segundo_apellido)), 250)
+    FROM dbo.persona p
+    WHERE p.id = @persona_id
+      AND (p.nombre <> @nombre OR p.apellido <> @apellido
+           OR ISNULL(p.segundo_nombre, N'') <> ISNULL(@segundo_nombre, N'')
+           OR ISNULL(p.segundo_apellido, N'') <> ISNULL(@segundo_apellido, N'')
+           OR ISNULL(p.genero, N'') <> ISNULL(@genero, N'')
+           OR ISNULL(p.fecha_nacimiento, '19000101') <> ISNULL(@fecha_nacimiento, '19000101'));
+
+    INSERT INTO @cambios (tipo_cambio, descripcion)
+    SELECT N'Actualización de correo', LEFT(CONCAT(N'Correo: ', ISNULL(p.correo, N'sin correo'), N' → ', @correo), 250)
+    FROM dbo.persona p
+    WHERE p.id = @persona_id AND ISNULL(p.correo, N'') <> @correo;
+
+    SELECT TOP (1) @telefono_id = t.id FROM dbo.telefono t WHERE t.persona_id = @persona_id ORDER BY t.id;
+
+    INSERT INTO @cambios (tipo_cambio, descripcion)
+    SELECT N'Actualización de teléfono', LEFT(CONCAT(N'Teléfono: ', ISNULL(t.numero, N'ninguno'), N' → ', @telefono, N' (', @tipo_telefono, N')'), 250)
+    FROM (SELECT 1 AS x) uno
+      LEFT JOIN dbo.telefono t ON t.id = @telefono_id
+    WHERE t.id IS NULL OR t.numero <> @telefono OR t.tipo <> @tipo_telefono;
+
+    INSERT INTO @cambios (tipo_cambio, descripcion)
+    SELECT N'Cambio de tipo de cliente', CONCAT(N'Tipo de cliente: ', a.nombre, N' → ', n.nombre)
+    FROM dbo.tipocliente a
+      INNER JOIN dbo.tipocliente n ON n.id = @tipo_cliente_id
+    WHERE a.id = @tipo_anterior AND @tipo_anterior <> @tipo_cliente_id;
+
+    -- 2. Escritura dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            UPDATE dbo.persona
+            SET nombre = @nombre,
+                segundo_nombre = @segundo_nombre,
+                apellido = @apellido,
+                segundo_apellido = @segundo_apellido,
+                correo = @correo,
+                genero = @genero,
+                fecha_nacimiento = @fecha_nacimiento
+            WHERE id = @persona_id;
+
+            -- El correo también es el de inicio de sesión
+            UPDATE au
+            SET email = @correo
+            FROM dbo.auth_user au
+              INNER JOIN dbo.usuario u ON u.id = au.usuarioId
+            WHERE u.persona_id = @persona_id AND au.email <> @correo;
+
+            IF @telefono_id IS NULL
+                INSERT INTO dbo.telefono (numero, persona_id, tipo) VALUES (@telefono, @persona_id, @tipo_telefono);
+            ELSE
+                UPDATE dbo.telefono SET numero = @telefono, tipo = @tipo_telefono WHERE id = @telefono_id;
+
+            UPDATE dbo.cliente SET tipo_cliente_id = @tipo_cliente_id WHERE id = @cliente_id;
+
+            INSERT INTO dbo.historialcliente (cliente_id, empleado_id, tipo_cambio, descripcion)
+            SELECT @cliente_id, @empleado_id, c.tipo_cambio, c.descripcion FROM @cambios c;
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @cliente_id AS cliente_id,
+               (SELECT COUNT(*) FROM @cambios) AS cambios;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- >>> Procedimientos/sp_eliminar_cliente.sql
+/* ============================================================
+   Procedimiento: dbo.sp_eliminar_cliente
+   Autor: Ángela Baires          Fecha: 2026-12-05
+   Descripción: Da de baja a un cliente desde el mostrador (RF-16.4).
+                No borra filas: el historial de préstamos, ventas y multas
+                debe conservarse. Desactiva su usuario, suspende sus
+                credenciales activas, cierra sus sesiones y deja la baja
+                en historialcliente. No permite la baja si el cliente
+                tiene préstamos abiertos, multas pendientes o reservas
+                pendientes.
+   Parámetros: @cliente_id, @empleado_id (quien da la baja; opcional),
+               @motivo (opcional)
+   Devuelve: cliente_id, usuario_desactivado (0 o 1),
+             credenciales_suspendidas
+   Errores: 50001 El cliente no existe, 50002 Tiene préstamos abiertos,
+            50003 Tiene multas pendientes, 50004 Tiene reservas
+            pendientes, 50005 El empleado no existe
+   ============================================================ */
+CREATE OR ALTER PROCEDURE dbo.sp_eliminar_cliente
+    @cliente_id INT,
+    @empleado_id INT = NULL,
+    @motivo NVARCHAR(150) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @persona_id INT;
+    DECLARE @usuario_desactivado INT = 0;
+    DECLARE @credenciales INT = 0;
+
+    -- 1. Validaciones
+    SELECT @persona_id = c.persona_id FROM dbo.cliente c WHERE c.id = @cliente_id;
+
+    IF @persona_id IS NULL
+        THROW 50001, N'El cliente no existe.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.prestamo p
+               WHERE p.cliente_id = @cliente_id AND p.estado_prestamo_id IN (1, 3, 4, 8, 11, 12, 14))
+        THROW 50002, N'El cliente tiene préstamos abiertos; debe devolverlos antes de la baja.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.multa m
+                 INNER JOIN dbo.detalleprestamo dp ON dp.id = m.detalle_prestamo_id
+                 INNER JOIN dbo.prestamo p ON p.id = dp.prestamo_id
+               WHERE p.cliente_id = @cliente_id AND m.estado = N'PENDIENTE')
+        THROW 50003, N'El cliente tiene multas pendientes; debe pagarlas antes de la baja.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.reserva r WHERE r.cliente_id = @cliente_id AND r.estado = N'PENDIENTE')
+        THROW 50004, N'El cliente tiene reservas pendientes; cancélelas antes de la baja.', 1;
+
+    IF @empleado_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM dbo.empleado e WHERE e.id = @empleado_id)
+        THROW 50005, N'El empleado no existe.', 1;
+
+    -- 2. Baja dentro de una transacción
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            UPDATE dbo.usuario SET estado = 0 WHERE persona_id = @persona_id AND estado = 1;
+            SET @usuario_desactivado = @@ROWCOUNT;
+
+            UPDATE dbo.credencial SET estado = N'SUSPENDIDA'
+            WHERE cliente_id = @cliente_id AND estado = N'ACTIVA';
+            SET @credenciales = @@ROWCOUNT;
+
+            -- Cierra las sesiones abiertas para que no siga usando la app
+            DELETE s
+            FROM dbo.auth_session s
+              INNER JOIN dbo.auth_user au ON au.id = s.userId
+              INNER JOIN dbo.usuario u ON u.id = au.usuarioId
+            WHERE u.persona_id = @persona_id;
+
+            INSERT INTO dbo.historialcliente (cliente_id, empleado_id, tipo_cambio, descripcion)
+            VALUES (@cliente_id, @empleado_id, N'Baja del cliente',
+                    LEFT(CONCAT(N'Usuario desactivado y credenciales suspendidas. Motivo: ',
+                                ISNULL(@motivo, N'no indicado')), 250));
+        COMMIT TRANSACTION;
+
+        -- 3. Resultado para la API
+        SELECT @cliente_id AS cliente_id,
+               @usuario_desactivado AS usuario_desactivado,
+               @credenciales AS credenciales_suspendidas;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
 -- >>> Procedimientos/sp_generar_notificaciones.sql
 /* ============================================================
    Procedimiento: dbo.sp_generar_notificaciones
@@ -3625,7 +3861,10 @@ GO
    Autor: Ángel Fabricio          Fecha: 2026-11-27
    Descripción: Registra un préstamo de uno o varios ejemplares en una
                 transacción: préstamo Activo a 15 días, detalle, ejemplares
-                en estado Prestado e historial.
+                en estado Prestado e historial. Acepta ejemplares Reservados
+                para este mismo cliente (reserva o solicitud en línea) y deja
+                esas reservas ATENDIDA con el préstamo.
+   Modificado: Ángela Baires, 2026-12-05 (retiro de reservas y solicitudes)
    Parámetros: @cliente_id, @empleado_id, @ejemplares (JSON con ids de
                ejemplar, ej. '[5,12]'), @observacion (opcional)
    Devuelve: prestamo_id, fecha_vencimiento
@@ -3651,6 +3890,7 @@ BEGIN
     DECLARE @estado_prestamo_activo INT = 1;  -- Activo
     DECLARE @estado_disponible INT = (SELECT id FROM dbo.estadoejemplar WHERE nombre = N'Disponible');
     DECLARE @estado_prestado INT = (SELECT id FROM dbo.estadoejemplar WHERE nombre = N'Prestado');
+    DECLARE @estado_reservado INT = (SELECT id FROM dbo.estadoejemplar WHERE nombre = N'Reservado');
     DECLARE @nombre_estado NVARCHAR(30) = (SELECT nombre FROM dbo.estadoprestamo WHERE id = @estado_prestamo_activo);
     DECLARE @prestamo_id INT;
     DECLARE @total INT;
@@ -3697,12 +3937,18 @@ BEGIN
         WHERE c.id = @cliente_id)
         THROW 50004, N'El cliente alcanzó su límite de préstamos.', 1;
 
+    -- Disponible, o Reservado para este cliente (su reserva o solicitud pendiente)
     IF EXISTS (SELECT 1
                FROM @ids i
                WHERE NOT EXISTS (SELECT 1
                                  FROM dbo.ejemplar e
                                  WHERE e.id = i.ejemplar_id
-                                   AND e.estado_ejemplar_id = @estado_disponible))
+                                   AND (e.estado_ejemplar_id = @estado_disponible
+                                        OR (e.estado_ejemplar_id = @estado_reservado
+                                            AND EXISTS (SELECT 1 FROM dbo.reserva r
+                                                        WHERE r.ejemplar_id = e.id
+                                                          AND r.cliente_id = @cliente_id
+                                                          AND r.estado = N'PENDIENTE')))))
         THROW 50005, N'Uno de los ejemplares no está disponible.', 1;
 
     -- 2. Escritura dentro de una transacción
@@ -3716,13 +3962,39 @@ BEGIN
             SELECT @prestamo_id, i.ejemplar_id FROM @ids i;
 
             -- Solo pasan a Prestado los que siguen disponibles (evita choques entre dos cajas)
-            UPDATE dbo.ejemplar
+            UPDATE e
             SET estado_ejemplar_id = @estado_prestado
-            WHERE id IN (SELECT i.ejemplar_id FROM @ids i)
-              AND estado_ejemplar_id = @estado_disponible;
+            FROM dbo.ejemplar e
+            WHERE e.id IN (SELECT i.ejemplar_id FROM @ids i)
+              AND (e.estado_ejemplar_id = @estado_disponible
+                   OR (e.estado_ejemplar_id = @estado_reservado
+                       AND EXISTS (SELECT 1 FROM dbo.reserva r
+                                   WHERE r.ejemplar_id = e.id
+                                     AND r.cliente_id = @cliente_id
+                                     AND r.estado = N'PENDIENTE')));
 
             IF @@ROWCOUNT <> @total
                 THROW 50005, N'Uno de los ejemplares no está disponible.', 1;
+
+            -- Las reservas y solicitudes pendientes del cliente de estos libros quedan atendidas.
+            -- Si alguna tenía apartado otro ejemplar, ese vuelve a Disponible.
+            UPDATE e
+            SET estado_ejemplar_id = @estado_disponible
+            FROM dbo.ejemplar e
+              INNER JOIN dbo.reserva r ON r.ejemplar_id = e.id
+            WHERE r.cliente_id = @cliente_id
+              AND r.estado = N'PENDIENTE'
+              AND e.estado_ejemplar_id = @estado_reservado
+              AND e.id NOT IN (SELECT i.ejemplar_id FROM @ids i)
+              AND r.libro_id IN (SELECT x.libro_id FROM dbo.ejemplar x WHERE x.id IN (SELECT i.ejemplar_id FROM @ids i));
+
+            UPDATE dbo.reserva
+            SET estado = N'ATENDIDA',
+                fecha_atencion = GETDATE(),
+                prestamo_id = @prestamo_id
+            WHERE cliente_id = @cliente_id
+              AND estado = N'PENDIENTE'
+              AND libro_id IN (SELECT x.libro_id FROM dbo.ejemplar x WHERE x.id IN (SELECT i.ejemplar_id FROM @ids i));
 
             INSERT INTO dbo.historialprestamo (prestamo_id, empleado_id, estado_anterior, estado_nuevo, observacion)
             VALUES (@prestamo_id, @empleado_id, NULL, @nombre_estado, N'Préstamo registrado');
@@ -4768,6 +5040,9 @@ INSERT INTO dbo.sucursal (id, nombre, direccion, telefono) VALUES
   (14, N'Sucursal La Esperanza', N'Barrio El Centro, frente al parque central, La Esperanza', N'+504 2415-7508'),
   (15, N'Sucursal Catacamas', N'Barrio El Centro, frente al parque central, Catacamas', N'+504 2457-6696');
 SET IDENTITY_INSERT dbo.sucursal OFF;
+
+-- Sucursal de cada empleado (30 empleados en 15 sucursales, dos por sucursal)
+UPDATE dbo.empleado SET sucursal_id = ((id - 1) % 15) + 1;
 GO
 
 -- >>> DML/015_estante.sql

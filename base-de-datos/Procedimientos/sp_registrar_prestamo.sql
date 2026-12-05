@@ -3,7 +3,10 @@
    Autor: Ángel Fabricio          Fecha: 2026-11-27
    Descripción: Registra un préstamo de uno o varios ejemplares en una
                 transacción: préstamo Activo a 15 días, detalle, ejemplares
-                en estado Prestado e historial.
+                en estado Prestado e historial. Acepta ejemplares Reservados
+                para este mismo cliente (reserva o solicitud en línea) y deja
+                esas reservas ATENDIDA con el préstamo.
+   Modificado: Ángela Baires, 2026-12-05 (retiro de reservas y solicitudes)
    Parámetros: @cliente_id, @empleado_id, @ejemplares (JSON con ids de
                ejemplar, ej. '[5,12]'), @observacion (opcional)
    Devuelve: prestamo_id, fecha_vencimiento
@@ -29,6 +32,7 @@ BEGIN
     DECLARE @estado_prestamo_activo INT = 1;  -- Activo
     DECLARE @estado_disponible INT = (SELECT id FROM dbo.estadoejemplar WHERE nombre = N'Disponible');
     DECLARE @estado_prestado INT = (SELECT id FROM dbo.estadoejemplar WHERE nombre = N'Prestado');
+    DECLARE @estado_reservado INT = (SELECT id FROM dbo.estadoejemplar WHERE nombre = N'Reservado');
     DECLARE @nombre_estado NVARCHAR(30) = (SELECT nombre FROM dbo.estadoprestamo WHERE id = @estado_prestamo_activo);
     DECLARE @prestamo_id INT;
     DECLARE @total INT;
@@ -75,12 +79,18 @@ BEGIN
         WHERE c.id = @cliente_id)
         THROW 50004, N'El cliente alcanzó su límite de préstamos.', 1;
 
+    -- Disponible, o Reservado para este cliente (su reserva o solicitud pendiente)
     IF EXISTS (SELECT 1
                FROM @ids i
                WHERE NOT EXISTS (SELECT 1
                                  FROM dbo.ejemplar e
                                  WHERE e.id = i.ejemplar_id
-                                   AND e.estado_ejemplar_id = @estado_disponible))
+                                   AND (e.estado_ejemplar_id = @estado_disponible
+                                        OR (e.estado_ejemplar_id = @estado_reservado
+                                            AND EXISTS (SELECT 1 FROM dbo.reserva r
+                                                        WHERE r.ejemplar_id = e.id
+                                                          AND r.cliente_id = @cliente_id
+                                                          AND r.estado = N'PENDIENTE')))))
         THROW 50005, N'Uno de los ejemplares no está disponible.', 1;
 
     -- 2. Escritura dentro de una transacción
@@ -94,13 +104,39 @@ BEGIN
             SELECT @prestamo_id, i.ejemplar_id FROM @ids i;
 
             -- Solo pasan a Prestado los que siguen disponibles (evita choques entre dos cajas)
-            UPDATE dbo.ejemplar
+            UPDATE e
             SET estado_ejemplar_id = @estado_prestado
-            WHERE id IN (SELECT i.ejemplar_id FROM @ids i)
-              AND estado_ejemplar_id = @estado_disponible;
+            FROM dbo.ejemplar e
+            WHERE e.id IN (SELECT i.ejemplar_id FROM @ids i)
+              AND (e.estado_ejemplar_id = @estado_disponible
+                   OR (e.estado_ejemplar_id = @estado_reservado
+                       AND EXISTS (SELECT 1 FROM dbo.reserva r
+                                   WHERE r.ejemplar_id = e.id
+                                     AND r.cliente_id = @cliente_id
+                                     AND r.estado = N'PENDIENTE')));
 
             IF @@ROWCOUNT <> @total
                 THROW 50005, N'Uno de los ejemplares no está disponible.', 1;
+
+            -- Las reservas y solicitudes pendientes del cliente de estos libros quedan atendidas.
+            -- Si alguna tenía apartado otro ejemplar, ese vuelve a Disponible.
+            UPDATE e
+            SET estado_ejemplar_id = @estado_disponible
+            FROM dbo.ejemplar e
+              INNER JOIN dbo.reserva r ON r.ejemplar_id = e.id
+            WHERE r.cliente_id = @cliente_id
+              AND r.estado = N'PENDIENTE'
+              AND e.estado_ejemplar_id = @estado_reservado
+              AND e.id NOT IN (SELECT i.ejemplar_id FROM @ids i)
+              AND r.libro_id IN (SELECT x.libro_id FROM dbo.ejemplar x WHERE x.id IN (SELECT i.ejemplar_id FROM @ids i));
+
+            UPDATE dbo.reserva
+            SET estado = N'ATENDIDA',
+                fecha_atencion = GETDATE(),
+                prestamo_id = @prestamo_id
+            WHERE cliente_id = @cliente_id
+              AND estado = N'PENDIENTE'
+              AND libro_id IN (SELECT x.libro_id FROM dbo.ejemplar x WHERE x.id IN (SELECT i.ejemplar_id FROM @ids i));
 
             INSERT INTO dbo.historialprestamo (prestamo_id, empleado_id, estado_anterior, estado_nuevo, observacion)
             VALUES (@prestamo_id, @empleado_id, NULL, @nombre_estado, N'Préstamo registrado');
