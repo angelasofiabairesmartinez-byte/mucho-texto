@@ -17,10 +17,12 @@ import { Boton } from '../../ui/Boton';
 import { Campo } from '../../ui/Campo';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Vacio } from '../../ui/Vacio';
+import { Cargando } from '../../ui/Cargando';
 import { dinero, fecha } from '../../ui/formato';
 
-const selector = 'w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm';
-const botonClaro = 'rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm';
+const selector = 'w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm';
+const botonClaro = 'rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm';
 const tonoEstado = (estado: string) => (estado === 'Disponible' ? 'exito' : ['Dañado', 'Perdido', 'Descartado'].includes(estado) ? 'aviso' : 'info');
 
 export function Ejemplares({ libroId }: { libroId: number }) {
@@ -46,11 +48,11 @@ export function Ejemplares({ libroId }: { libroId: number }) {
   return (
     <div className="space-y-3">
       {exito && <Mensaje tipo="exito">{exito}</Mensaje>}
-      {ejemplares.isPending && <p className="text-sm text-stone-500">Cargando…</p>}
+      {ejemplares.isPending && <Cargando tipo="libro" />}
       {ejemplares.isError && <Mensaje tipo="error">{ejemplares.error.message}</Mensaje>}
       {ejemplares.data?.length === 0 && <p className="text-sm text-stone-500">Este libro no tiene ejemplares registrados.</p>}
       {!!ejemplares.data?.length && (
-        <ul className="divide-y divide-stone-100 rounded-md border border-stone-200 text-sm">
+        <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200 text-sm">
           {ejemplares.data.map((x) => (
             <li key={x.ejemplar_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
               <div className="min-w-0">
@@ -66,7 +68,7 @@ export function Ejemplares({ libroId }: { libroId: number }) {
                 <Etiqueta tono={tonoEstado(x.estado)}>{x.estado}</Etiqueta>
                 <select
                   aria-label={`Cambiar estado del ejemplar ${x.codigo_barras}`}
-                  className="rounded-md border border-stone-300 bg-white px-2 py-1 text-xs"
+                  className="rounded-xl border border-stone-300 bg-white px-2 py-1 text-xs"
                   value={x.estado_ejemplar_id}
                   disabled={cambiar.isPending}
                   onChange={(ev) => cambiar.mutate({ ejemplar_id: x.ejemplar_id, estado_ejemplar_id: Number(ev.target.value) })}
@@ -85,7 +87,7 @@ export function Ejemplares({ libroId }: { libroId: number }) {
           + Agregar ejemplar
         </button>
       ) : (
-        <form onSubmit={enviar} noValidate className="space-y-3 rounded-md border border-stone-200 p-3">
+        <form onSubmit={enviar} noValidate className="space-y-3 rounded-xl border border-stone-200 p-3">
           <p className="text-sm font-medium">Nuevo ejemplar en {opciones.data?.sucursal.nombre}</p>
           <div className="grid gap-3 sm:grid-cols-3">
             <Campo etiqueta="Código de barras" inputMode="numeric" maxLength={40} placeholder="7500000000099" error={e.codigo_barras?.message} {...form.register('codigo_barras')} />
@@ -133,11 +135,11 @@ export function Incidencias({ libroId }: { libroId: number }) {
   return (
     <div className="space-y-3">
       {exito && <Mensaje tipo="exito">{exito}</Mensaje>}
-      {incidencias.isPending && <p className="text-sm text-stone-500">Cargando…</p>}
+      {incidencias.isPending && <Cargando tipo="libro" />}
       {incidencias.isError && <Mensaje tipo="error">{incidencias.error.message}</Mensaje>}
-      {incidencias.data?.length === 0 && <p className="text-sm text-stone-500">Ningún ejemplar de este libro tiene incidencias.</p>}
+      {incidencias.data?.length === 0 && <Vacio emoji="✨">Todos los ejemplares están sanos. Ni una página doblada.</Vacio>}
       {!!incidencias.data?.length && (
-        <ul className="divide-y divide-stone-100 rounded-md border border-stone-200 text-sm">
+        <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200 text-sm">
           {incidencias.data.map((i) => (
             <li key={i.incidencia_id} className="space-y-1 px-3 py-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -172,7 +174,7 @@ export function Incidencias({ libroId }: { libroId: number }) {
           + Reportar incidencia
         </button>
       ) : (
-        <form onSubmit={enviar} noValidate className="space-y-3 rounded-md border border-stone-200 p-3">
+        <form onSubmit={enviar} noValidate className="space-y-3 rounded-xl border border-stone-200 p-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1">
               <span className="text-sm font-medium">Ejemplar</span>

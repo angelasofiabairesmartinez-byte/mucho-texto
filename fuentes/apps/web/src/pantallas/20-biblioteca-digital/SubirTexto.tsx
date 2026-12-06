@@ -8,7 +8,7 @@ import { Tarjeta } from '../../ui/Tarjeta';
 import { dividirCapitulos } from './capitulos';
 
 type Libro = PanelDigital['libros'][number];
-const campo = 'w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm';
+const campo = 'w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm';
 
 export function SubirTexto({ libro, alCerrar }: { libro: Libro; alCerrar: () => void }) {
   const [texto, setTexto] = useState('');
@@ -33,7 +33,7 @@ export function SubirTexto({ libro, alCerrar }: { libro: Libro; alCerrar: () => 
           {r.reemplazado ? 'Texto reemplazado' : 'Texto publicado'}: {r.total_paginas} páginas y {r.capitulos}{' '}
           {r.capitulos === 1 ? 'capítulo' : 'capítulos'}. Los clientes ya pueden leerlo en "Mi biblioteca digital".
         </Mensaje>
-        <button type="button" className="mt-3 rounded-md border border-stone-300 bg-white px-4 py-2 text-sm" onClick={alCerrar}>Cerrar</button>
+        <button type="button" className="mt-3 rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm" onClick={alCerrar}>Cerrar</button>
       </Tarjeta>
     );
   }
@@ -43,7 +43,7 @@ export function SubirTexto({ libro, alCerrar }: { libro: Libro; alCerrar: () => 
       <div className="space-y-4">
         <div className="space-y-2">
           <label className="block text-sm">
-            <span className="mb-1 block text-stone-600">Archivo de texto (.txt)</span>
+            <span className="mb-1.5 block font-semibold text-etiqueta">Archivo de texto (.txt)</span>
             <input type="file" accept=".txt,text/plain" className="text-sm" onChange={(e) => leerArchivo(e.target.files?.[0])} />
           </label>
           <textarea
@@ -57,7 +57,7 @@ export function SubirTexto({ libro, alCerrar }: { libro: Libro; alCerrar: () => 
         </div>
 
         {capitulos.length > 0 && (
-          <div className="rounded-md bg-stone-50 p-3 text-sm">
+          <div className="rounded-xl bg-stone-50 p-3 text-sm">
             <p className="mb-1 font-medium">
               {capitulos.length} {capitulos.length === 1 ? 'capítulo' : 'capítulos'} · unas {paginas} páginas en el lector
             </p>
@@ -84,7 +84,7 @@ export function SubirTexto({ libro, alCerrar }: { libro: Libro; alCerrar: () => 
           <Boton disabled={!puede} onClick={() => publicar.mutate({ capitulos, autorizacionEditorial: true })}>
             {publicar.isPending ? 'Publicando…' : reemplaza ? 'Reemplazar texto' : 'Publicar texto'}
           </Boton>
-          <button type="button" className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm" onClick={alCerrar}>Cancelar</button>
+          <button type="button" className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm" onClick={alCerrar}>Cancelar</button>
         </div>
       </div>
     </Tarjeta>

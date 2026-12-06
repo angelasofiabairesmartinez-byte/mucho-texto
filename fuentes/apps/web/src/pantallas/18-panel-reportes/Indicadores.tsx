@@ -2,13 +2,14 @@
 import type { FiltroPanel } from '@muchotexto/shared';
 import { useIndicadores } from '../../api/panelReportes';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { dinero } from '../../ui/formato';
 
 const numero = (n: number) => n.toLocaleString('es-HN');
 
 export function Indicadores({ filtro }: { filtro: FiltroPanel }) {
   const q = useIndicadores(filtro);
-  if (q.isPending) return <Mensaje>Cargando indicadores…</Mensaje>;
+  if (q.isPending) return <Cargando tipo="indicadores" />;
   if (q.isError) return <Mensaje tipo="error">{q.error.message}</Mensaje>;
   const d = q.data;
 
@@ -26,7 +27,7 @@ export function Indicadores({ filtro }: { filtro: FiltroPanel }) {
   return (
     <section aria-label="Indicadores" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {tarjetas.map((t) => (
-        <div key={t.texto} className={`rounded-lg border bg-white p-4 ${t.alerta ? 'border-amber-300' : 'border-stone-200'}`}>
+        <div key={t.texto} className={`rounded-2xl border bg-white p-4 ${t.alerta ? 'border-amber-300' : 'border-stone-200'}`}>
           <p className="text-sm text-stone-600">{t.texto}</p>
           <p className="mt-1 text-xl font-semibold tabular-nums">{t.valor}</p>
           <p className="text-xs text-stone-500">{t.nota}</p>

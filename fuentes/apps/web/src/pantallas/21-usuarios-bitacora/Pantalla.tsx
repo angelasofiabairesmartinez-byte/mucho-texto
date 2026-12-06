@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { useOpcionesUsuarios } from '../../api/usuariosBitacora';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Bitacora } from './Bitacora';
 import { Cuentas } from './Cuentas';
 import { Empleados } from './Empleados';
@@ -28,14 +29,14 @@ export function UsuariosBitacora() {
   const [bitacoraDe, setBitacoraDe] = useState<Salto<string>>(null);
   const opciones = useOpcionesUsuarios();
 
-  if (opciones.isPending) return <Mensaje>Cargando…</Mensaje>;
+  if (opciones.isPending) return <Cargando />;
   if (opciones.isError) return <Mensaje tipo="error">{opciones.error.message}</Mensaje>;
 
   return (
     <div className="max-w-6xl space-y-6">
       <header className="space-y-3">
         <h1 className="text-xl font-semibold">Usuarios y bitácora</h1>
-        <div role="tablist" aria-label="Sección" className="flex w-full rounded-md border border-stone-300 bg-white p-1 sm:inline-flex sm:w-auto">
+        <div role="tablist" aria-label="Sección" className="flex w-full rounded-xl border border-stone-300 bg-white p-1 sm:inline-flex sm:w-auto">
           {pestanas.map((p) => (
             <button
               key={p.id}
@@ -43,7 +44,7 @@ export function UsuariosBitacora() {
               role="tab"
               aria-selected={activa === p.id}
               onClick={() => setActiva(p.id)}
-              className={`flex-1 whitespace-nowrap rounded px-3 py-1.5 text-sm sm:flex-none sm:px-4 ${activa === p.id ? 'bg-stone-900 text-white' : 'text-stone-700'}`}
+              className={`flex-1 whitespace-nowrap rounded px-3 py-1.5 text-sm sm:flex-none sm:px-4 ${activa === p.id ? 'bg-boton text-boton-texto' : 'text-stone-700'}`}
             >
               {p.texto}
             </button>

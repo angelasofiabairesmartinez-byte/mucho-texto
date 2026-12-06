@@ -7,12 +7,14 @@ import { useLibrosInventario, useOpcionesInventario } from '../../api/inventario
 import { Boton } from '../../ui/Boton';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Vacio } from '../../ui/Vacio';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { DetalleLibro } from './DetalleLibro';
 import { FormularioLibro } from './FormularioLibro';
 
 const sinFiltros: FiltrosInventario = { texto: '', categoria_id: null, solo: null };
-const selector = 'rounded-md border border-stone-300 bg-white px-2 py-2 text-sm';
+const selector = 'rounded-xl border border-stone-300 bg-white px-2 py-2 text-sm';
 
 export function CatalogoInventario() {
   const [filtros, setFiltros] = useState(sinFiltros);
@@ -58,7 +60,7 @@ export function CatalogoInventario() {
                   value={filtros.texto}
                   onChange={(e) => cambiar({ texto: e.target.value })}
                   placeholder="Ej. Honduras, 978-4 o 2"
-                  className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
                 />
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -79,11 +81,11 @@ export function CatalogoInventario() {
             titulo={libros.data ? `${libros.data.length} ${libros.data.length === 1 ? 'libro' : 'libros'}` : 'Libros'}
             accion={hayFiltros && <button type="button" className="text-sm underline" onClick={() => setFiltros(sinFiltros)}>Quitar filtros</button>}
           >
-            {libros.isPending && <p className="text-sm text-stone-500">Cargando…</p>}
+            {libros.isPending && <Cargando tipo="libro" />}
             {libros.isError && <Mensaje tipo="error">{libros.error.message}</Mensaje>}
-            {libros.data?.length === 0 && <p className="text-sm text-stone-500">Ningún libro coincide con la búsqueda.</p>}
+            {libros.data?.length === 0 && <Vacio emoji="📚">Ese libro no está… o se esconde muy bien.</Vacio>}
             {!!libros.data?.length && (
-              <ul className="divide-y divide-stone-100 rounded-md border border-stone-200">
+              <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200">
                 {libros.data.map((l) => {
                   const poco = l.disponible_sucursal < STOCK_MINIMO;
                   return (

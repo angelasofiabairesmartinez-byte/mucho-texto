@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { useOpcionesCaja } from '../../api/caja';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Multas } from './Multas';
 import { Venta } from './Venta';
 
@@ -18,7 +19,7 @@ export function Caja() {
   const [multasDe, setMultasDe] = useState<{ codigo: string; vez: number } | null>(null);
   const opciones = useOpcionesCaja();
 
-  if (opciones.isPending) return <Mensaje>Cargando…</Mensaje>;
+  if (opciones.isPending) return <Cargando />;
   if (opciones.isError) return <Mensaje tipo="error">{opciones.error.message}</Mensaje>;
 
   return (
@@ -28,7 +29,7 @@ export function Caja() {
           <h1 className="text-xl font-semibold">Caja</h1>
           <p className="text-sm text-stone-500">{opciones.data.sucursal.nombre}</p>
         </div>
-        <div role="tablist" aria-label="Tipo de cobro" className="inline-flex rounded-md border border-stone-300 bg-white p-1">
+        <div role="tablist" aria-label="Tipo de cobro" className="inline-flex rounded-xl border border-stone-300 bg-white p-1">
           {pestanas.map((p) => (
             <button
               key={p.id}
@@ -36,7 +37,7 @@ export function Caja() {
               role="tab"
               aria-selected={activa === p.id}
               onClick={() => setActiva(p.id)}
-              className={`rounded px-4 py-1.5 text-sm ${activa === p.id ? 'bg-stone-900 text-white' : 'text-stone-700'}`}
+              className={`rounded px-4 py-1.5 text-sm ${activa === p.id ? 'bg-boton text-boton-texto' : 'text-stone-700'}`}
             >
               {p.texto}
             </button>

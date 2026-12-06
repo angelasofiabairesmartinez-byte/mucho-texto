@@ -237,10 +237,13 @@ textarea.rounded-md {
 @keyframes flotar {
   0%,
   100% {
-    transform: translateY(0) rotate(var(--giro));
+    transform: translate(0, 0) rotate(var(--giro));
   }
-  50% {
-    transform: translateY(-14px) rotate(var(--giro));
+  33% {
+    transform: translate(6px, -16px) rotate(calc(var(--giro) + 4deg));
+  }
+  66% {
+    transform: translate(-6px, -6px) rotate(calc(var(--giro) - 3deg));
   }
 }
 .letra-flotante {
@@ -256,4 +259,24 @@ textarea.rounded-md {
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--borde-fuerte) transparent;
+}
+
+/* Barritas de sonido del audiolibro (se mueven mientras suena) */
+@keyframes barrita {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.barrita {
+  transform-origin: bottom;
+  animation: barrita 0.9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .barrita {
+    animation: none;
+  }
 }

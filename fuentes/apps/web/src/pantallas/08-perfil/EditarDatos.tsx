@@ -19,7 +19,7 @@ const CambioContrasena = z
 type CambioContrasena = z.infer<typeof CambioContrasena>;
 
 const tipos = { P: 'Personal', L: 'Laboral', F: 'Fijo' } as const;
-const campo = 'w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm';
+const campo = 'w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm';
 const error = (m?: string) => (m ? <p className="mt-1 text-xs text-red-700">{m}</p> : null);
 
 export function EditarDatos({ perfil, alTerminar }: { perfil: PerfilCliente; alTerminar: () => void }) {
@@ -56,7 +56,7 @@ export function EditarDatos({ perfil, alTerminar }: { perfil: PerfilCliente; alT
       <Tarjeta titulo="Editar mis datos">
         <form className="space-y-4" onSubmit={form.handleSubmit((d) => editar.mutate(d, { onSuccess: alTerminar }))} noValidate>
           <label className="block text-sm">
-            <span className="mb-1 block text-stone-600">Correo</span>
+            <span className="mb-1.5 block font-semibold text-etiqueta">Correo</span>
             <input type="email" className={campo} {...form.register('correo')} />
             {error(e.correo?.message)}
           </label>
@@ -84,7 +84,7 @@ export function EditarDatos({ perfil, alTerminar }: { perfil: PerfilCliente; alT
           {editar.isError && <Mensaje tipo="error">{editar.error.message}</Mensaje>}
           <div className="flex gap-2">
             <Boton type="submit" disabled={editar.isPending}>{editar.isPending ? 'Guardando…' : 'Guardar cambios'}</Boton>
-            <button type="button" className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm" onClick={alTerminar}>Cancelar</button>
+            <button type="button" className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm" onClick={alTerminar}>Cancelar</button>
           </div>
         </form>
       </Tarjeta>
@@ -92,17 +92,17 @@ export function EditarDatos({ perfil, alTerminar }: { perfil: PerfilCliente; alT
       <Tarjeta titulo="Cambiar contraseña">
         <form className="grid gap-3 sm:grid-cols-3" onSubmit={clave.handleSubmit(cambiarContrasena)} noValidate>
           <label className="block text-sm">
-            <span className="mb-1 block text-stone-600">Actual</span>
+            <span className="mb-1.5 block font-semibold text-etiqueta">Actual</span>
             <input type="password" autoComplete="current-password" className={campo} {...clave.register('actual')} />
             {error(clave.formState.errors.actual?.message)}
           </label>
           <label className="block text-sm">
-            <span className="mb-1 block text-stone-600">Nueva</span>
+            <span className="mb-1.5 block font-semibold text-etiqueta">Nueva</span>
             <input type="password" autoComplete="new-password" className={campo} {...clave.register('nueva')} />
             {error(clave.formState.errors.nueva?.message)}
           </label>
           <label className="block text-sm">
-            <span className="mb-1 block text-stone-600">Repetir nueva</span>
+            <span className="mb-1.5 block font-semibold text-etiqueta">Repetir nueva</span>
             <input type="password" autoComplete="new-password" className={campo} {...clave.register('repetir')} />
             {error(clave.formState.errors.repetir?.message)}
           </label>

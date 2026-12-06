@@ -26,6 +26,7 @@ import { menu, type ItemMenu } from './menu';
 import { useSesion } from '../auth/sesion';
 import { useNoLeidas } from '../api/avisos';
 import { SelectorTema } from '../ui/tema';
+import { LetrasFlotantes } from '../ui/LetrasFlotantes';
 
 const ICONOS: Record<string, LucideIcon> = {
   '/': House,
@@ -187,8 +188,13 @@ export function Layout() {
         </div>
       )}
 
-      <main className="min-w-0 flex-1 p-4 pb-24 md:p-8">
-        <Outlet />
+      <main className="relative min-w-0 flex-1">
+        <div className="pointer-events-none sticky top-0 -mb-[100dvh] h-[100dvh]">
+          <LetrasFlotantes opacidad={0.09} />
+        </div>
+        <div className="relative p-4 pb-24 md:p-8">
+          <Outlet />
+        </div>
       </main>
 
       <a

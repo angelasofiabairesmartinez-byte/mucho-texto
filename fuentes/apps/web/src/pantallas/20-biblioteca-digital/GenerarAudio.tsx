@@ -8,7 +8,7 @@ import { Tarjeta } from '../../ui/Tarjeta';
 import { dividirCapitulos, minutosEstimados } from './capitulos';
 
 type Libro = PanelDigital['libros'][number];
-const campo = 'w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm';
+const campo = 'w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm';
 
 export function GenerarAudio({ libro, alCerrar }: { libro: Libro; alCerrar: () => void }) {
   const [texto, setTexto] = useState('');
@@ -65,7 +65,7 @@ export function GenerarAudio({ libro, alCerrar }: { libro: Libro; alCerrar: () =
           {!ocupado && (
             <div className="flex gap-2">
               {t.estado === 'ERROR' && <Boton onClick={() => setTrabajoId(null)}>Intentar de nuevo</Boton>}
-              <button type="button" className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm" onClick={alCerrar}>Cerrar</button>
+              <button type="button" className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm" onClick={alCerrar}>Cerrar</button>
             </div>
           )}
         </div>
@@ -73,7 +73,7 @@ export function GenerarAudio({ libro, alCerrar }: { libro: Libro; alCerrar: () =
         <div className="space-y-4">
           <div className="space-y-2">
             <label className="block text-sm">
-              <span className="mb-1 block text-stone-600">Texto del libro</span>
+              <span className="mb-1.5 block font-semibold text-etiqueta">Texto del libro</span>
               <input type="file" accept=".txt,text/plain" className="text-sm" onChange={(e) => leerArchivo(e.target.files?.[0])} />
             </label>
             <textarea
@@ -87,7 +87,7 @@ export function GenerarAudio({ libro, alCerrar }: { libro: Libro; alCerrar: () =
           </div>
 
           {capitulos.length > 0 && (
-            <div className="rounded-md bg-stone-50 p-3 text-sm">
+            <div className="rounded-xl bg-stone-50 p-3 text-sm">
               <p className="mb-1 font-medium">
                 {capitulos.length} {capitulos.length === 1 ? 'capítulo' : 'capítulos'} · unos {minutosEstimados(caracteres, velocidad)} minutos de audio
               </p>
@@ -102,13 +102,13 @@ export function GenerarAudio({ libro, alCerrar }: { libro: Libro; alCerrar: () =
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm">
-              <span className="mb-1 block text-stone-600">Voz</span>
+              <span className="mb-1.5 block font-semibold text-etiqueta">Voz</span>
               <select className={campo} value={voz} onChange={(e) => setVoz(e.target.value as typeof voz)}>
                 {VOCES.map((v) => <option key={v.id} value={v.id}>{v.nombre}</option>)}
               </select>
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-stone-600">Velocidad: {velocidad.toFixed(1)}×</span>
+              <span className="mb-1.5 block font-semibold text-etiqueta">Velocidad: {velocidad.toFixed(1)}×</span>
               <input type="range" min={0.8} max={1.2} step={0.1} value={velocidad} onChange={(e) => setVelocidad(Number(e.target.value))} className="w-full accent-amber-600" />
             </label>
           </div>
@@ -123,7 +123,7 @@ export function GenerarAudio({ libro, alCerrar }: { libro: Libro; alCerrar: () =
 
           <div className="flex gap-2">
             <Boton disabled={!puedeGenerar} onClick={iniciar}>{generar.isPending ? 'Enviando…' : 'Generar con IA'}</Boton>
-            <button type="button" className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm" onClick={alCerrar}>Cancelar</button>
+            <button type="button" className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm" onClick={alCerrar}>Cancelar</button>
           </div>
         </div>
       )}

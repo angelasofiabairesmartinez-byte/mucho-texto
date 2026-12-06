@@ -7,7 +7,10 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { calcularTotales, useComprar, useOpcionesCompra } from '../../api/cuenta';
 import { useCarrito } from '../../carrito/carrito';
+import { MapPin, X } from 'lucide-react';
 import { Boton } from '../../ui/Boton';
+import { Cargando } from '../../ui/Cargando';
+import { Vacio } from '../../ui/Vacio';
 import { Mensaje } from '../../ui/Mensaje';
 import { Portada } from '../../ui/Portada';
 import { Tarjeta } from '../../ui/Tarjeta';
@@ -43,8 +46,8 @@ export function Carrito() {
           </p>
         </Tarjeta>
         <div className="flex gap-2">
-          <Link to="/" className="rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white">Seguir comprando</Link>
-          <Link to="/perfil" className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium">Ver mis compras</Link>
+          <Link to="/" className="rounded-xl bg-boton px-4 py-2.5 text-sm font-semibold text-boton-texto">Seguir comprando</Link>
+          <Link to="/perfil" className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-medium">Ver mis compras</Link>
         </div>
       </div>
     );
@@ -55,8 +58,8 @@ export function Carrito() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold">Carrito</h1>
-        <Mensaje>Tu carrito está vacío. Agrega libros desde el catálogo.</Mensaje>
-        <Link to="/" className="inline-block rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white">Ir al catálogo</Link>
+        <Vacio emoji="🛒">Tu carrito tiene eco. Llénalo desde el catálogo.</Vacio>
+        <Link to="/" className="mx-auto block w-fit rounded-xl bg-boton px-4 py-2.5 text-sm font-semibold text-boton-texto">Ir al catálogo</Link>
       </div>
     );
   }
@@ -87,12 +90,12 @@ export function Carrito() {
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-2xl font-semibold">Carrito</h1>
-          <p className="text-sm text-stone-600">
-            {carrito.cantidad} {carrito.cantidad === 1 ? 'libro' : 'libros'}
+          <p className="mt-1 text-sub">
+            {carrito.cantidad} {carrito.cantidad === 1 ? 'libro esperando irse contigo' : 'libros esperando irse contigo'}
             {sucursal && ` · retiro en ${sucursal.nombre}`}
           </p>
         </div>
-        <Link to="/" className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">Seguir comprando</Link>
+        <Link to="/" className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm">Seguir comprando</Link>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
@@ -106,7 +109,7 @@ export function Carrito() {
                   <li key={i.libro_id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                     <Portada titulo={i.titulo} className="h-16 w-11 shrink-0 text-xs" />
                     <div className="min-w-0 flex-1">
-                      <Link to={`/libros/${i.libro_id}`} className="font-medium hover:underline">{i.titulo}</Link>
+                      <Link to={`/libros/${i.libro_id}`} className="font-serif font-semibold hover:underline">{i.titulo}</Link>
                       <p className="text-sm text-stone-600">{dinero(i.precio)}</p>
                       {sucursal && i.cantidad > max && (
                         <p className="text-xs text-red-700">
@@ -114,13 +117,13 @@ export function Carrito() {
                         </p>
                       )}
                     </div>
-                    <div className="flex items-center rounded-md border border-stone-300">
+                    <div className="flex items-center rounded-xl border border-stone-300">
                       <button type="button" aria-label={`Quitar uno de ${i.titulo}`} className="px-2.5 py-1 disabled:opacity-40" disabled={i.cantidad <= 1} onClick={() => carrito.cambiarCantidad(i.libro_id, i.cantidad - 1)}>−</button>
                       <span className="w-6 text-center text-sm" aria-label="Cantidad">{i.cantidad}</span>
                       <button type="button" aria-label={`Agregar uno de ${i.titulo}`} className="px-2.5 py-1 disabled:opacity-40" disabled={!!sucursal && i.cantidad >= max} onClick={() => carrito.cambiarCantidad(i.libro_id, i.cantidad + 1)}>+</button>
                     </div>
                     <p className="hidden w-24 text-right text-sm font-medium sm:block">{dinero(i.precio * i.cantidad)}</p>
-                    <button type="button" aria-label={`Quitar ${i.titulo} del carrito`} className="text-stone-400 hover:text-red-700" onClick={() => carrito.quitar(i.libro_id)}>✕</button>
+                    <button type="button" aria-label={`Quitar ${i.titulo} del carrito`} className="text-stone-400 hover:text-red-700" onClick={() => carrito.quitar(i.libro_id)}><X size={17} /></button>
                   </li>
                 );
               })}
@@ -130,20 +133,20 @@ export function Carrito() {
           {/* RF-04.5 Retiro en sucursal */}
           <Tarjeta titulo="Entrega">
             {opciones.isPending ? (
-              <p className="text-sm text-stone-500">Cargando sucursales…</p>
+              <Cargando />
             ) : opciones.isError || !datos ? (
               <Mensaje tipo="error">{opciones.error?.message ?? 'No se pudieron cargar las sucursales'}</Mensaje>
             ) : (
               <div className="space-y-2">
                 <label className="block text-sm">
-                  <span className="mb-1 block text-stone-600">Sucursal de retiro</span>
-                  <select className="w-full rounded-md border border-stone-300 bg-white px-3 py-2" value={sucursalId ?? ''} onChange={(e) => setSucursalId(Number(e.target.value))}>
+                  <span className="mb-1.5 block font-semibold text-etiqueta">Sucursal de retiro</span>
+                  <select className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2" value={sucursalId ?? ''} onChange={(e) => setSucursalId(Number(e.target.value))}>
                     {datos.sucursales.map((s) => <option key={s.sucursal_id} value={s.sucursal_id}>{s.nombre}</option>)}
                   </select>
                 </label>
                 {sucursal && (
                   <p className="text-sm text-stone-600">
-                    📍 {sucursal.direccion} · listo en {sucursal.horas_para_retiro} horas
+                    <MapPin size={14} className="mr-1 inline" />{sucursal.direccion} · listo en {sucursal.horas_para_retiro} horas
                   </p>
                 )}
               </div>
@@ -156,8 +159,8 @@ export function Carrito() {
             <div className="space-y-4">
               {/* RF-04.2 Aplicar descuento */}
               <label className="block text-sm">
-                <span className="mb-1 block text-stone-600">Descuento</span>
-                <select className="w-full rounded-md border border-stone-300 bg-white px-3 py-2" value={descuentoId ?? ''} onChange={(e) => setDescuentoId(e.target.value ? Number(e.target.value) : null)}>
+                <span className="mb-1.5 block font-semibold text-etiqueta">Descuento</span>
+                <select className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2" value={descuentoId ?? ''} onChange={(e) => setDescuentoId(e.target.value ? Number(e.target.value) : null)}>
                   <option value="">Sin descuento</option>
                   {datos.descuentos.map((d) => (
                     <option key={d.descuento_id} value={d.descuento_id}>
@@ -169,9 +172,9 @@ export function Carrito() {
 
               {/* RF-04.4 Forma de pago */}
               <fieldset className="space-y-1.5 text-sm">
-                <legend className="mb-1 text-stone-600">Forma de pago</legend>
+                <legend className="mb-1.5 font-semibold text-etiqueta">Forma de pago</legend>
                 {datos.formas_pago.map((f) => (
-                  <label key={f.forma_pago_id} className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 ${formaPagoId === f.forma_pago_id ? 'border-stone-900 bg-stone-50' : 'border-stone-200'}`}>
+                  <label key={f.forma_pago_id} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 ${formaPagoId === f.forma_pago_id ? 'border-stone-900 bg-stone-50' : 'border-stone-200'}`}>
                     <input type="radio" name="forma-pago" checked={formaPagoId === f.forma_pago_id} onChange={() => setFormaPagoId(f.forma_pago_id)} />
                     {f.nombre}
                   </label>
@@ -185,13 +188,13 @@ export function Carrito() {
                   <div className="flex justify-between text-green-700"><dt>{descuento?.nombre}</dt><dd>− {dinero(totales.descuento)}</dd></div>
                 )}
                 <div className="flex justify-between"><dt>{datos.impuesto.nombre}</dt><dd>{dinero(totales.impuesto)}</dd></div>
-                <div className="flex justify-between pt-1 text-base font-semibold"><dt>Total</dt><dd>{dinero(totales.total)}</dd></div>
+                <div className="flex items-baseline justify-between border-t border-borde pt-2"><dt className="font-semibold">Total</dt><dd className="font-serif text-2xl font-semibold text-titulo">{dinero(totales.total)}</dd></div>
               </dl>
 
               {/* RF-04.6 Pagar · RF-04.7 Validaciones */}
               {sinStock.length > 0 && <Mensaje tipo="error">Ajusta las cantidades: no hay existencias suficientes en la sucursal elegida.</Mensaje>}
               {comprar.isError && <Mensaje tipo="error">{comprar.error.message}</Mensaje>}
-              <Boton className="w-full" disabled={!puedePagar} onClick={pagar}>
+              <Boton className="h-12 w-full" disabled={!puedePagar} onClick={pagar}>
                 {comprar.isPending ? 'Procesando pago…' : `Pagar ${dinero(totales.total)}`}
               </Boton>
             </div>

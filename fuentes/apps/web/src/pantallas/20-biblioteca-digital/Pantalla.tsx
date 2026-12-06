@@ -6,6 +6,7 @@ import { nombreVoz, type PanelDigital } from '@muchotexto/shared';
 import { usePanelDigital, useRetirarRecurso } from '../../api/digitalAdmin';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { GenerarAudio } from './GenerarAudio';
 import { SubirTexto } from './SubirTexto';
@@ -22,7 +23,7 @@ export function BibliotecaDigital() {
   const [confirmar, setConfirmar] = useState<number | null>(null);
   const [buscar, setBuscar] = useState('');
 
-  if (panel.isPending) return <Mensaje>Cargando…</Mensaje>;
+  if (panel.isPending) return <Cargando />;
   if (panel.isError) return <Mensaje tipo="error">{panel.error.message}</Mensaje>;
   const { indicadores: ind, libros } = panel.data;
   const filtro = buscar.trim().toLowerCase();
@@ -57,7 +58,7 @@ export function BibliotecaDigital() {
           [ind.audiolibros_ia, 'Narrados con IA'],
           [ind.clientes_con_progreso, 'Clientes leyendo o escuchando'],
         ].map(([valor, texto]) => (
-          <div key={texto} className="rounded-lg border border-stone-200 bg-white p-3">
+          <div key={texto} className="rounded-2xl border border-stone-200 bg-white p-3">
             <p className="text-2xl font-semibold">{valor}</p>
             <p className="text-xs text-stone-500">{texto}</p>
           </div>
@@ -74,7 +75,7 @@ export function BibliotecaDigital() {
           type="search"
           aria-label="Buscar libro"
           placeholder="Buscar por título o autor"
-          className="mb-3 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
+          className="mb-3 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
           value={buscar}
           onChange={(e) => setBuscar(e.target.value)}
         />

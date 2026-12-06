@@ -32,7 +32,7 @@ export function Factura({ datos, onNuevaVenta }: { datos: DatosFactura; onNuevaV
       <style>{estiloImpresion}</style>
       <Mensaje tipo="exito">Venta cobrada. Factura N.º {resultado.factura_id}.</Mensaje>
 
-      <article id="factura-caja" className="space-y-4 rounded-lg border border-stone-200 bg-white p-5 text-sm">
+      <article id="factura-caja" className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 text-sm">
         <header className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <p className="text-lg font-semibold">Mucho Texto</p>

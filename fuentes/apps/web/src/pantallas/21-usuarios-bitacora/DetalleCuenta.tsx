@@ -8,6 +8,7 @@ import { useSesion } from '../../auth/sesion';
 import { Boton } from '../../ui/Boton';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { fecha } from '../../ui/formato';
 import { ContrasenaTemporal } from './ContrasenaTemporal';
@@ -30,7 +31,7 @@ export function DetalleCuenta({ id, opciones, verBitacora, cerrar }: Props) {
   const [confirmar, setConfirmar] = useState<'desactivar' | 'restablecer' | null>(null);
   const [exito, setExito] = useState<string | null>(null);
 
-  if (cuenta.isPending) return <Mensaje>Cargando…</Mensaje>;
+  if (cuenta.isPending) return <Cargando />;
   if (cuenta.isError) return <Mensaje tipo="error">{cuenta.error.message}</Mensaje>;
   const c = cuenta.data;
   const esMia = c.usuario_id === sesion.usuarioId;
@@ -97,7 +98,7 @@ export function DetalleCuenta({ id, opciones, verBitacora, cerrar }: Props) {
               }}
             >
               <div className="flex flex-wrap gap-2">
-                <select aria-label="Rol" className="min-w-0 flex-1 rounded-md border border-stone-300 bg-white px-2 py-2 text-sm" value={rolActual} onChange={(e) => setRolElegido(Number(e.target.value))}>
+                <select aria-label="Rol" className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-2 py-2 text-sm" value={rolActual} onChange={(e) => setRolElegido(Number(e.target.value))}>
                   {rolesEmpleado.map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}
                 </select>
                 <Boton type="submit" disabled={rolActual === c.rol_id || cambiarRol.isPending}>{cambiarRol.isPending ? 'Guardando…' : 'Cambiar rol'}</Boton>
@@ -126,7 +127,7 @@ export function DetalleCuenta({ id, opciones, verBitacora, cerrar }: Props) {
           ) : (
             <div className="space-y-1">
               <p className="text-sm text-stone-600">Si olvidó su contraseña, genera una temporal para entregársela en persona.</p>
-              <button type="button" className="rounded-md border border-stone-300 px-4 py-2 text-sm hover:bg-stone-50" onClick={() => setConfirmar('restablecer')}>
+              <button type="button" className="rounded-xl border border-stone-300 px-4 py-2 text-sm hover:bg-stone-50" onClick={() => setConfirmar('restablecer')}>
                 Restablecer contraseña
               </button>
             </div>
@@ -151,7 +152,7 @@ export function DetalleCuenta({ id, opciones, verBitacora, cerrar }: Props) {
               <span className="text-sm font-medium">¿Desactivarla? Se cierran sus sesiones y ya no podrá entrar.</span>
               <Boton
                 type="button"
-                className="bg-red-700 hover:bg-red-800"
+                variante="confirmarPeligro"
                 disabled={cambiarEstado.isPending}
                 onClick={() => {
                   limpiar();

@@ -15,10 +15,10 @@ type Props = {
   alRegistrar: (compraId: number) => void;
 };
 
-const selector = 'w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm';
+const selector = 'w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm';
 // Columnas: cantidad, costo, subtotal y quitar (en pantallas grandes, el título va primero)
 const columnas = 'grid grid-cols-[4.5rem_6.5rem_minmax(0,1fr)_1.5rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_5rem_7rem_7rem_1.5rem]';
-const numeroCorto = 'w-full rounded-md border border-stone-300 bg-white px-2 py-1.5 text-right text-sm';
+const numeroCorto = 'w-full rounded-xl border border-stone-300 bg-white px-2 py-1.5 text-right text-sm';
 const aNumero = (v: string) => (v.trim() === '' ? NaN : Number(v));
 const subtotal = (l: Linea) => {
   const n = aNumero(l.cantidad) * aNumero(l.costo);
@@ -120,7 +120,7 @@ export function NuevaCompra({ opciones, proveedorInicial, alRegistrar }: Props) 
               {resultados.isError && <Mensaje tipo="error">{resultados.error.message}</Mensaje>}
               {resultados.data?.length === 0 && <p className="text-sm text-stone-500">Ningún libro coincide. Si es nuevo, regístralo primero en la pantalla 17.</p>}
               {!!resultados.data?.length && (
-                <ul className="divide-y divide-stone-100 rounded-md border border-stone-200">
+                <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200">
                   {resultados.data.map((l) => (
                     <li key={l.libro_id}>
                       <button type="button" onClick={() => agregar(l)} className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-stone-50">
