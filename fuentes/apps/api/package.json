@@ -9,7 +9,8 @@
     "tipos": "prisma generate && tsc -p tsconfig.json --noEmit",
     "start": "node --env-file-if-exists=../../../.env dist/servidor.js",
     "db:pull": "prisma db pull && prisma generate",
-    "db:usuarios-prueba": "tsx --env-file-if-exists=../../../.env src/scripts/sembrar-usuarios.ts"
+    "db:usuarios-prueba": "tsx --env-file-if-exists=../../../.env src/scripts/sembrar-usuarios.ts",
+    "db:biblioteca-ejemplo": "tsx --env-file-if-exists=../../../.env src/scripts/cargar-biblioteca-ejemplo.ts"
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",
