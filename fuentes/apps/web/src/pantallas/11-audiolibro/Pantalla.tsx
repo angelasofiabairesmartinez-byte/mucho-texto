@@ -1,7 +1,7 @@
 // Pantalla 11 · Audiolibro (Bloque 3)
 // RF-11.1 Reproducir y pausar · RF-11.2 Retroceder y adelantar · RF-11.3 Velocidad y temporizador
 // RF-11.4 Capítulos · RF-11.5 Origen del audio · RF-11.6 Guardar posición
-import { Pause, Play, RotateCcw, RotateCw, Sparkles } from 'lucide-react';
+import { ArrowLeft, Pause, Play, RotateCcw, RotateCw, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { nombreVoz, type Escucha } from '@muchotexto/shared';
@@ -35,7 +35,7 @@ export function Audiolibro() {
     return (
       <div className="space-y-3">
         <Mensaje tipo="error">{escucha.error.message}</Mensaje>
-        <Link to="/mi-biblioteca" className="text-sm underline">← Volver a mis libros</Link>
+        <Link to="/mi-biblioteca" className="inline-flex items-center gap-1.5 text-sm font-semibold text-dorado hover:underline"><ArrowLeft size={15} /> Volver a mis libros</Link>
       </div>
     );
   }
@@ -159,7 +159,7 @@ function Reproductor({ datos }: { datos: Escucha }) {
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <Link to="/mi-biblioteca" className="text-sm underline">← Mis libros</Link>
+      <Link to="/mi-biblioteca" className="inline-flex items-center gap-1.5 text-sm font-semibold text-dorado hover:underline"><ArrowLeft size={15} /> Mis libros</Link>
 
       <audio
         ref={audio}
@@ -186,7 +186,20 @@ function Reproductor({ datos }: { datos: Escucha }) {
               ) : (
                 <Etiqueta>Narrado por {datos.voz_narracion ?? 'un narrador'}</Etiqueta>
               )}
-              {actual && <p className="pt-2 text-sm font-semibold text-dorado">{nombreCapitulo(actual)}</p>}
+              {actual && (
+                <p className="flex items-center gap-2 pt-2 text-sm font-semibold text-dorado">
+                  <span aria-hidden className="flex h-4 items-end gap-[3px]">
+                    {[0, 0.25, 0.5, 0.15].map((d, i) => (
+                      <span
+                        key={i}
+                        className={`w-[3px] rounded-full bg-dorado ${sonando ? 'barrita' : ''}`}
+                        style={{ height: '100%', animationDelay: `${d}s`, transform: sonando ? undefined : 'scaleY(0.3)', transformOrigin: 'bottom' }}
+                      />
+                    ))}
+                  </span>
+                  {nombreCapitulo(actual)}
+                </p>
+              )}
             </div>
           </div>
 
