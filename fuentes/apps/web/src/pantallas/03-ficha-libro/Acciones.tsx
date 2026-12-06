@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { LibroFicha } from '@muchotexto/shared';
 import { useReservar, useSolicitarPrestamo } from '../../api/ficha';
 import { useCarrito } from '../../carrito/carrito';
+import { BookMarked, BookOpen, Headphones, ShoppingCart } from 'lucide-react';
 import { Boton } from '../../ui/Boton';
 import { Mensaje } from '../../ui/Mensaje';
 
@@ -27,7 +28,7 @@ export function Acciones({ libro }: { libro: LibroFicha }) {
   const texto = libro.recursos.find((r) => r.tipo === 'T');
   const audio = libro.recursos.find((r) => r.tipo === 'A');
   const enCarrito = carrito.items.some((i) => i.libro_id === libro.libro_id);
-  const secundario = 'rounded-md border border-stone-300 bg-white px-4 py-2 text-center text-sm font-medium hover:bg-stone-50';
+  const secundario = 'inline-flex items-center justify-center gap-2 rounded-xl border border-borde bg-tarjeta px-4 py-2.5 text-center text-sm font-semibold hover:bg-stone-50';
   const [sucursalId, setSucursalId] = useState<number | null>(() => {
     const guardada = sucursalGuardada();
     return libro.disponibilidad.some((d) => d.sucursal_id === guardada) ? guardada : null;
@@ -51,9 +52,9 @@ export function Acciones({ libro }: { libro: LibroFicha }) {
           {/* El cliente elige dónde retirarlo */}
           {cliente.puede_prestar && !cliente.reserva_pendiente && !solicitar.isSuccess && (
             <label className="block text-sm">
-              <span className="mb-1 block text-stone-600">¿Dónde lo retiras?</span>
+              <span className="mb-1.5 block font-semibold text-etiqueta">¿Dónde lo retiras?</span>
               <select
-                className="w-full rounded-md border border-stone-300 bg-white px-3 py-2"
+                className="h-11 w-full rounded-xl border border-borde bg-campo px-3"
                 value={sucursalId ?? ''}
                 onChange={(e) => elegir(e.target.value ? Number(e.target.value) : null)}
               >
@@ -71,6 +72,7 @@ export function Acciones({ libro }: { libro: LibroFicha }) {
             disabled={!cliente.puede_prestar || cliente.reserva_pendiente || sucursalId === null || solicitar.isPending || solicitar.isSuccess}
             onClick={() => sucursalId !== null && solicitar.mutate(sucursalId)}
           >
+            <BookMarked size={16} />
             {solicitar.isPending ? 'Solicitando…' : solicitar.isSuccess || cliente.reserva_pendiente ? 'Préstamo solicitado' : 'Solicitar préstamo'}
           </Boton>
           {!cliente.puede_prestar && !cliente.reserva_pendiente && cliente.motivo_bloqueo && <Mensaje tipo="error">{cliente.motivo_bloqueo}</Mensaje>}
@@ -113,15 +115,15 @@ export function Acciones({ libro }: { libro: LibroFicha }) {
           className={`${secundario} w-full`}
           onClick={() => carrito.agregar({ libro_id: libro.libro_id, titulo: libro.titulo, precio: Number(libro.precio_venta) })}
         >
-          {enCarrito ? 'Agregar otro al carrito' : 'Comprar'}
+          <ShoppingCart size={16} /> {enCarrito ? 'Agregar otro al carrito' : 'Comprar'}
         </button>
       )}
-      {enCarrito && <p className="text-center text-sm"><Link to="/carrito" className="underline">Ver carrito ({carrito.cantidad})</Link></p>}
+      {enCarrito && <p className="text-center text-sm"><Link to="/carrito" className="font-semibold text-dorado underline">Ver carrito ({carrito.cantidad})</Link></p>}
 
       {libro.permite_digital === 1 && (texto || audio) && (
         <div className="grid grid-cols-2 gap-2">
-          {texto && <Link to={`/leer/${texto.recurso_id}`} className={secundario}>Leer</Link>}
-          {audio && <Link to={`/escuchar/${audio.recurso_id}`} className={secundario}>Escuchar</Link>}
+          {texto && <Link to={`/leer/${texto.recurso_id}`} className={secundario}><BookOpen size={15} /> Leer</Link>}
+          {audio && <Link to={`/escuchar/${audio.recurso_id}`} className={secundario}><Headphones size={15} /> Escuchar</Link>}
         </div>
       )}
     </div>

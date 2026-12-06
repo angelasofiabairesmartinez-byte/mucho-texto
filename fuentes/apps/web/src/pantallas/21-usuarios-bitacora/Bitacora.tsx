@@ -4,6 +4,7 @@ import { ACCIONES_BITACORA, type AccionBitacora, type FiltrosBitacora } from '@m
 import { useBitacora } from '../../api/usuariosBitacora';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 
 // DATETIME2 sin zona ("2026-10-25 16:13:07"): se muestra tal cual, en hora local
@@ -18,7 +19,7 @@ const nombresAccion: Record<AccionBitacora, string> = {
   LOGOUT: 'Salió',
 };
 const tonoAccion = (a: AccionBitacora) => (a === 'DELETE' ? 'aviso' : a === 'INSERT' ? 'exito' : a === 'UPDATE' ? 'info' : 'neutro');
-const selector = 'rounded-md border border-stone-300 bg-white px-2 py-2 text-sm';
+const selector = 'rounded-xl border border-stone-300 bg-white px-2 py-2 text-sm';
 
 export function Bitacora({ usuarioInicial }: { usuarioInicial?: string }) {
   const sinFiltros: FiltrosBitacora = { usuario: '', accion: null, tabla: null, desde: null, hasta: null, pagina: 1 };
@@ -65,7 +66,7 @@ export function Bitacora({ usuarioInicial }: { usuarioInicial?: string }) {
       </Tarjeta>
 
       <Tarjeta titulo={d ? `${d.total} ${d.total === 1 ? 'registro' : 'registros'}` : 'Registros'}>
-        {bitacora.isPending && <p className="text-sm text-stone-500">Cargando…</p>}
+        {bitacora.isPending && <Cargando />}
         {bitacora.isError && <Mensaje tipo="error">{bitacora.error.message}</Mensaje>}
         {d?.total === 0 && <p className="text-sm text-stone-500">No hay registros con esos filtros.</p>}
         {!!d?.filas.length && (
@@ -112,11 +113,11 @@ export function Bitacora({ usuarioInicial }: { usuarioInicial?: string }) {
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 pt-3 text-sm">
               <span className="text-stone-500">Mostrando {desde}–{hasta} de {d.total}</span>
               <div className="flex items-center gap-2">
-                <button type="button" className="rounded-md border border-stone-300 px-3 py-1 disabled:opacity-40" disabled={d.pagina <= 1} onClick={() => setFiltros((f) => ({ ...f, pagina: f.pagina - 1 }))}>
+                <button type="button" className="rounded-xl border border-stone-300 px-3 py-1 disabled:opacity-40" disabled={d.pagina <= 1} onClick={() => setFiltros((f) => ({ ...f, pagina: f.pagina - 1 }))}>
                   ← Anterior
                 </button>
                 <span>Página {d.pagina} de {paginas}</span>
-                <button type="button" className="rounded-md border border-stone-300 px-3 py-1 disabled:opacity-40" disabled={d.pagina >= paginas} onClick={() => setFiltros((f) => ({ ...f, pagina: f.pagina + 1 }))}>
+                <button type="button" className="rounded-xl border border-stone-300 px-3 py-1 disabled:opacity-40" disabled={d.pagina >= paginas} onClick={() => setFiltros((f) => ({ ...f, pagina: f.pagina + 1 }))}>
                   Siguiente →
                 </button>
               </div>

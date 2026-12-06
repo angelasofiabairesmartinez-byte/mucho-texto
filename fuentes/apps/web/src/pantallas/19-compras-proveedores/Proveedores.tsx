@@ -9,6 +9,8 @@ import { Boton } from '../../ui/Boton';
 import { Campo } from '../../ui/Campo';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Vacio } from '../../ui/Vacio';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { fecha } from '../../ui/formato';
 
@@ -30,16 +32,16 @@ export function Proveedores({ nuevaCompra }: { nuevaCompra: (proveedorId: number
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             placeholder="Nombre, teléfono, correo o ciudad"
-            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
           />
         </Tarjeta>
 
         <Tarjeta titulo={lista.data ? `${lista.data.length} ${lista.data.length === 1 ? 'proveedor' : 'proveedores'}` : 'Proveedores'}>
-          {lista.isPending && <p className="text-sm text-stone-500">Cargando…</p>}
+          {lista.isPending && <Cargando />}
           {lista.isError && <Mensaje tipo="error">{lista.error.message}</Mensaje>}
-          {lista.data?.length === 0 && <p className="text-sm text-stone-500">Ningún proveedor coincide con la búsqueda.</p>}
+          {lista.data?.length === 0 && <Vacio emoji="🔍">Ese proveedor no nos ha vendido ni un lápiz.</Vacio>}
           {!!lista.data?.length && (
-            <ul className="divide-y divide-stone-100 rounded-md border border-stone-200">
+            <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200">
               {lista.data.map((p) => {
                 const actual = abierto !== 'nuevo' && abierto?.proveedor_id === p.proveedor_id;
                 return (
@@ -132,7 +134,7 @@ function FormularioProveedor({ proveedor, nuevaCompra, alTerminar }: PropsFormul
         <div className="flex flex-wrap gap-2">
           <Boton type="submit" disabled={guardar.isPending}>{guardar.isPending ? 'Guardando…' : editando ? 'Guardar cambios' : 'Registrar proveedor'}</Boton>
           {editando && (
-            <button type="button" className="rounded-md border border-stone-300 px-4 py-2 text-sm hover:bg-stone-50" onClick={() => nuevaCompra(proveedor.proveedor_id)}>
+            <button type="button" className="rounded-xl border border-stone-300 px-4 py-2 text-sm hover:bg-stone-50" onClick={() => nuevaCompra(proveedor.proveedor_id)}>
               Nueva compra a este proveedor
             </button>
           )}
@@ -153,7 +155,7 @@ function FormularioProveedor({ proveedor, nuevaCompra, alTerminar }: PropsFormul
                 <span className="text-sm font-medium">¿Seguro que quieres eliminarlo?</span>
                 <Boton
                   type="button"
-                  className="bg-red-700 hover:bg-red-800"
+                  variante="confirmarPeligro"
                   disabled={eliminar.isPending}
                   onClick={() => eliminar.mutate(proveedor.proveedor_id, { onSuccess: () => alTerminar(`Proveedor "${proveedor.nombre}" eliminado.`) })}
                 >

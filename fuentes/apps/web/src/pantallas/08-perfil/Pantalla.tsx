@@ -8,8 +8,10 @@ import { QRCodeSVG } from 'qrcode.react';
 import { qrCredencial, type PerfilCliente } from '@muchotexto/shared';
 import { usePerfil } from '../../api/cuenta';
 import { useSesion } from '../../auth/sesion';
+import { Pencil } from 'lucide-react';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { dinero, fecha } from '../../ui/formato';
 import { EditarDatos } from './EditarDatos';
@@ -21,21 +23,31 @@ const estadoCredencial = {
 } as const;
 
 // RF-08.2 Credencial digital QR: el QR lleva MT-CRED-{credencial_id} (lo lee la pantalla 14).
-function Credencial({ credencial }: { credencial: PerfilCliente['credencial'] }) {
+function Credencial({ credencial, nombre, tipo }: { credencial: PerfilCliente['credencial']; nombre: string; tipo: string }) {
   if (!credencial) return <Mensaje>No tienes credencial. Solicítala en cualquier sucursal.</Mensaje>;
   const estado = estadoCredencial[credencial.estado];
   return (
-    <section className="rounded-lg bg-stone-900 p-4 text-center text-white">
-      <p className="text-xs uppercase tracking-wide text-stone-300">Credencial digital</p>
-      <div className="mx-auto my-3 w-fit rounded-md bg-white p-3">
-        <QRCodeSVG value={qrCredencial(credencial.credencial_id)} size={160} level="M" title={`Credencial N.º ${credencial.credencial_id}`} />
-      </div>
-      <p className="text-lg font-semibold">N.º {String(credencial.credencial_id).padStart(6, '0')}</p>
-      <div className="mt-1 flex items-center justify-center gap-2 text-sm">
+    <section className="flex flex-col items-center gap-3 rounded-2xl border border-borde bg-gradient-to-b from-tarjeta to-stone-50 p-5 text-center shadow-suave">
+      <div className="flex w-full items-center justify-between">
+        <span className="font-serif text-[11px] font-semibold tracking-[0.16em] text-cafe">
+          MUCHO <span className="text-dorado">TEXTO</span>
+        </span>
         <Etiqueta tono={estado.tono}>{estado.texto}</Etiqueta>
-        {credencial.fecha_vencimiento && <span className="text-stone-300">Vence {fecha(credencial.fecha_vencimiento)}</span>}
       </div>
-      <p className="mt-2 text-xs text-stone-300">Muéstralo en mostrador para préstamos y devoluciones.</p>
+      <span className="grid h-16 w-16 place-items-center overflow-hidden rounded-full border border-borde bg-stone-100">
+        <img src="/avatar.png" alt="" className="w-13" />
+      </span>
+      <div>
+        <p className="font-serif text-lg font-semibold">{nombre}</p>
+        <p className="text-sm text-sub">
+          Cliente {tipo} · N.º {String(credencial.credencial_id).padStart(6, '0')}
+        </p>
+      </div>
+      <div className="rounded-xl bg-[#ffffff] p-3 shadow-sm">
+        <QRCodeSVG value={qrCredencial(credencial.credencial_id)} size={170} level="M" title={`Credencial N.º ${credencial.credencial_id}`} />
+      </div>
+      <p className="text-sm text-sub">Muéstralo en mostrador para préstamos y devoluciones.</p>
+      {credencial.fecha_vencimiento && <p className="text-xs text-sub">Vigente hasta el {fecha(credencial.fecha_vencimiento)}</p>}
     </section>
   );
 }
@@ -57,10 +69,9 @@ export function Perfil() {
     }
   }
 
-  if (perfil.isPending) return <Mensaje>Cargando…</Mensaje>;
+  if (perfil.isPending) return <Cargando />;
   if (perfil.isError) return <Mensaje tipo="error">{perfil.error.message}</Mensaje>;
   const p = perfil.data;
-  const iniciales = p.nombre_completo.split(' ').filter(Boolean).slice(0, 2).map((x) => x[0]).join('');
 
   // RF-08.4 Accesos
   const accesos: { texto: string; detalle: string; a: string | null }[] = [
@@ -73,11 +84,11 @@ export function Perfil() {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
+      <div className="grid items-start gap-5 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-4">
           {/* RF-08.1 Datos del cliente */}
           <header className="flex items-center gap-3">
-            <div aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-stone-200 text-lg font-semibold text-stone-600">{iniciales}</div>
+            <span aria-hidden className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full border border-borde bg-stone-100"><img src="/avatar.png" alt="" className="w-11" /></span>
             <div className="min-w-0 flex-1">
               <h1 className="text-2xl font-semibold leading-tight">{p.nombre_completo}</h1>
               <p className="text-sm text-stone-600">
@@ -85,13 +96,13 @@ export function Perfil() {
               </p>
             </div>
             {!editando && (
-              <button type="button" className="hidden rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm sm:block" onClick={() => setEditando(true)}>
-                ✎ Editar mis datos
+              <button type="button" className="hidden items-center gap-2 rounded-xl border border-borde bg-tarjeta px-3.5 py-2 text-sm font-semibold hover:bg-stone-50 sm:inline-flex" onClick={() => setEditando(true)}>
+                <Pencil size={14} /> Editar mis datos
               </button>
             )}
           </header>
 
-          <div className="lg:hidden"><Credencial credencial={p.credencial} /></div>
+          <div className="lg:hidden"><Credencial credencial={p.credencial} nombre={p.nombre_completo} tipo={p.tipo_cliente} /></div>
 
           {/* RF-08.3 Resumen de cuenta */}
           <section className="grid grid-cols-3 gap-2 text-center">
@@ -100,8 +111,8 @@ export function Perfil() {
               [p.resumen.libros_leidos, 'Libros leídos'],
               [dinero(p.resumen.multas_pendientes), 'Multas pendientes'],
             ].map(([valor, texto]) => (
-              <div key={texto as string} className="rounded-lg border border-stone-200 bg-white p-3">
-                <p className="text-lg font-semibold">{valor}</p>
+              <div key={texto as string} className="rounded-2xl border border-borde bg-tarjeta p-4 shadow-suave">
+                <p className="font-serif text-2xl font-semibold text-titulo">{valor}</p>
                 <p className="text-xs text-stone-500">{texto}</p>
               </div>
             ))}
@@ -140,7 +151,7 @@ export function Perfil() {
           )}
         </div>
 
-        <aside className="hidden lg:block"><Credencial credencial={p.credencial} /></aside>
+        <aside className="hidden lg:block"><Credencial credencial={p.credencial} nombre={p.nombre_completo} tipo={p.tipo_cliente} /></aside>
       </div>
     </div>
   );

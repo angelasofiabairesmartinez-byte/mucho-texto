@@ -7,10 +7,11 @@ import { sugerirUsuario, useCrearCuenta, useEmpleadosSinCuenta } from '../../api
 import { Boton } from '../../ui/Boton';
 import { Campo } from '../../ui/Campo';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { ContrasenaTemporal } from './ContrasenaTemporal';
 
-const selector = 'w-full rounded-md border border-stone-300 bg-white px-2 py-2 text-sm';
+const selector = 'w-full rounded-xl border border-stone-300 bg-white px-2 py-2 text-sm';
 
 type Props = {
   opciones: OpcionesUsuarios;
@@ -48,7 +49,7 @@ export function NuevaCuenta({ opciones, empleadoInicial, alTerminar }: Props) {
 
   return (
     <Tarjeta titulo="Nueva cuenta" accion={cerrar}>
-      {sinCuenta.isPending && <p className="text-sm text-stone-500">Cargando…</p>}
+      {sinCuenta.isPending && <Cargando />}
       {sinCuenta.isError && <Mensaje tipo="error">{sinCuenta.error.message}</Mensaje>}
       {sinCuenta.data?.length === 0 && (
         <Mensaje>Todos los empleados ya tienen cuenta. Registra primero al empleado en la pestaña Empleados.</Mensaje>

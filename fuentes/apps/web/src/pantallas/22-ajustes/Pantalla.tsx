@@ -19,6 +19,7 @@ import type { ZodType } from 'zod';
 import { useAjustes, useGuardarAjustes } from '../../api/ajustes';
 import { Boton } from '../../ui/Boton';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Catalogos } from './Catalogos';
 import { Descuentos } from './Descuentos';
 import { Impuestos } from './Impuestos';
@@ -99,7 +100,7 @@ export function AjustesPantalla() {
     return () => window.removeEventListener('beforeunload', avisar);
   }, [total]);
 
-  if (ajustes.isPending) return <Mensaje>Cargando…</Mensaje>;
+  if (ajustes.isPending) return <Cargando />;
   if (ajustes.isError) return <Mensaje tipo="error">{ajustes.error.message}</Mensaje>;
   const o = ajustes.data;
   const a = b!;
@@ -125,7 +126,7 @@ export function AjustesPantalla() {
     <div className="max-w-5xl space-y-6 pb-4">
       <header className="space-y-3">
         <h1 className="text-xl font-semibold">Ajustes</h1>
-        <div role="tablist" aria-label="Sección" className="flex w-full overflow-x-auto rounded-md border border-stone-300 bg-white p-1 sm:inline-flex sm:w-auto">
+        <div role="tablist" aria-label="Sección" className="flex w-full overflow-x-auto rounded-xl border border-stone-300 bg-white p-1 sm:inline-flex sm:w-auto">
           {secciones.map((s) => (
             <button
               key={s.id}
@@ -133,7 +134,7 @@ export function AjustesPantalla() {
               role="tab"
               aria-selected={activa === s.id}
               onClick={() => setActiva(s.id)}
-              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded px-3 py-1.5 text-sm ${activa === s.id ? 'bg-stone-900 text-white' : 'text-stone-700'}`}
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded px-3 py-1.5 text-sm ${activa === s.id ? 'bg-boton text-boton-texto' : 'text-stone-700'}`}
             >
               {s.texto}
               {/* Puntito con cuántos cambios sin guardar tiene la sección */}
@@ -169,7 +170,7 @@ export function AjustesPantalla() {
 
       {/* RF-22.6 Barra fija abajo mientras haya cambios sin guardar */}
       {total > 0 && (
-        <div className="sticky bottom-0 z-10 -mx-1 rounded-lg border border-stone-300 bg-white p-3 shadow-lg">
+        <div className="sticky bottom-0 z-10 -mx-1 rounded-2xl border border-stone-300 bg-white p-3 shadow-lg">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-sm">
               <p className="font-medium">{total === 1 ? '1 cambio sin guardar' : `${total} cambios sin guardar`}</p>

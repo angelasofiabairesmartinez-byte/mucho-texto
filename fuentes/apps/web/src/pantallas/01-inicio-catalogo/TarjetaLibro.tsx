@@ -7,10 +7,10 @@ import { dinero, lista } from '../../ui/formato';
 // Un libro en el catálogo o en novedades (RF-01.5)
 export function TarjetaLibro({ libro }: { libro: LibroResumen }) {
   return (
-    <Link to={`/libros/${libro.libro_id}`} className="flex gap-3 rounded-lg border border-stone-200 bg-white p-3 hover:border-stone-400">
-      <Portada titulo={libro.titulo} className="h-24 w-16 shrink-0 text-sm" />
+    <Link to={`/libros/${libro.libro_id}`} className="flex gap-4 rounded-2xl border border-borde bg-tarjeta p-3.5 shadow-suave transition hover:-translate-y-0.5 hover:border-cafe">
+      <Portada titulo={libro.titulo} autor={libro.autores ?? undefined} className="h-28 w-[4.75rem]" />
       <div className="min-w-0 space-y-1">
-        <p className="font-medium leading-snug">{libro.titulo}</p>
+        <p className="font-serif text-[15.5px] leading-snug font-semibold">{libro.titulo}</p>
         <p className="truncate text-sm text-stone-600">{libro.autores ?? 'Autor desconocido'}</p>
         <p className="text-xs text-stone-500">{lista(libro.categorias).slice(0, 2).join(' · ')}</p>
         <div className="flex flex-wrap items-center gap-1.5">

@@ -19,11 +19,11 @@ export function Limites({ filas, original, reglas, cambiar }: Props) {
     <div className="space-y-4">
       <Tarjeta titulo="Reglas de préstamo">
         <ul className="grid gap-2 text-sm sm:grid-cols-2">
-          <li className="rounded-md bg-stone-50 px-3 py-2">
+          <li className="rounded-xl bg-stone-50 px-3 py-2">
             <span className="text-stone-500">Plazo de cada préstamo</span>
             <p className="font-medium">{reglas.plazo_prestamo_dias} días</p>
           </li>
-          <li className="rounded-md bg-stone-50 px-3 py-2">
+          <li className="rounded-xl bg-stone-50 px-3 py-2">
             <span className="text-stone-500">Multa por día de atraso, por ejemplar</span>
             <p className="font-medium">{dinero(reglas.multa_por_dia)}</p>
           </li>

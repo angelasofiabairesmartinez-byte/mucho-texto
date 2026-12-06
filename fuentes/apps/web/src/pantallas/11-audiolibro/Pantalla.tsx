@@ -1,12 +1,14 @@
 // Pantalla 11 · Audiolibro (Bloque 3)
 // RF-11.1 Reproducir y pausar · RF-11.2 Retroceder y adelantar · RF-11.3 Velocidad y temporizador
 // RF-11.4 Capítulos · RF-11.5 Origen del audio · RF-11.6 Guardar posición
+import { Pause, Play, RotateCcw, RotateCw, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { nombreVoz, type Escucha } from '@muchotexto/shared';
 import { useEscucha, useGuardarPosicion } from '../../api/escucha';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Portada } from '../../ui/Portada';
 
 const VELOCIDADES = [0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -28,7 +30,7 @@ export function Audiolibro() {
   const escucha = useEscucha(recursoId);
 
   if (!Number.isInteger(recursoId) || recursoId <= 0) return <Mensaje tipo="error">Audiolibro no válido.</Mensaje>;
-  if (escucha.isPending) return <Mensaje>Cargando audiolibro…</Mensaje>;
+  if (escucha.isPending) return <Cargando tipo="audiolibro" />;
   if (escucha.isError) {
     return (
       <div className="space-y-3">
@@ -172,19 +174,19 @@ function Reproductor({ datos }: { datos: Escucha }) {
       />
 
       <div className="grid gap-4 md:grid-cols-[1fr_18rem]">
-        <section className="space-y-4 rounded-lg bg-stone-900 p-5 text-white">
+        <section className="space-y-5 rounded-2xl border border-borde bg-tarjeta p-6 shadow-suave">
           <div className="flex gap-4">
-            <Portada titulo={datos.titulo} className="h-32 w-24 shrink-0 text-2xl text-stone-700" />
+            <Portada titulo={datos.titulo} autor={datos.autores ?? undefined} className="h-40 w-28" />
             <div className="min-w-0 space-y-1">
-              <h1 className="text-xl font-semibold leading-tight">{datos.titulo}</h1>
-              <p className="text-sm text-stone-300">{datos.autores ?? 'Autor desconocido'}</p>
+              <h1 className="leading-tight">{datos.titulo}</h1>
+              <p className="text-sm text-sub">{datos.autores ?? 'Autor desconocido'}</p>
               {/* RF-11.5 Origen del audio */}
               {datos.generado_ia ? (
-                <Etiqueta tono="info">✦ Narrado con IA · {nombreVoz(datos.voz_narracion)}</Etiqueta>
+                <Etiqueta tono="info"><Sparkles size={12} /> Narrado con IA · {nombreVoz(datos.voz_narracion)}</Etiqueta>
               ) : (
                 <Etiqueta>Narrado por {datos.voz_narracion ?? 'un narrador'}</Etiqueta>
               )}
-              {actual && <p className="pt-2 text-sm text-amber-300">{nombreCapitulo(actual)}</p>}
+              {actual && <p className="pt-2 text-sm font-semibold text-dorado">{nombreCapitulo(actual)}</p>}
             </div>
           </div>
 
@@ -203,9 +205,9 @@ function Reproductor({ datos }: { datos: Escucha }) {
               value={Math.floor(segundo)}
               onChange={(e) => mover(Number(e.target.value))}
               aria-label="Posición del audio"
-              className="w-full accent-amber-400"
+              className="w-full accent-dorado"
             />
-            <div className="flex justify-between text-xs text-stone-300">
+            <div className="flex justify-between text-xs text-sub">
               <span>{reloj(segundo)}</span>
               <span>−{reloj(duracion - segundo)}</span>
             </div>
@@ -213,44 +215,44 @@ function Reproductor({ datos }: { datos: Escucha }) {
 
           {/* RF-11.1 y RF-11.2 Controles */}
           <div className="flex items-center justify-center gap-6">
-            <button type="button" aria-label="Retroceder 15 segundos" className="rounded-full px-3 py-2 text-sm hover:bg-white/10" onClick={() => mover(segundo - 15)}>↺ 15</button>
+            <button type="button" aria-label="Retroceder 15 segundos" className="grid h-12 w-12 place-items-center rounded-full border border-borde hover:bg-stone-50" onClick={() => mover(segundo - 15)}><RotateCcw size={19} /></button>
             <button
               type="button"
               aria-label={sonando ? 'Pausar' : 'Reproducir'}
-              className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-400 text-2xl text-stone-900 hover:bg-amber-300"
+              className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-boton text-boton-texto shadow-suave hover:bg-stone-800"
               onClick={alternar}
             >
-              {sonando ? '❚❚' : '▶\uFE0E'}
+              {sonando ? <Pause size={28} fill="currentColor" /> : <Play size={28} fill="currentColor" className="ml-1" />}
             </button>
-            <button type="button" aria-label="Adelantar 15 segundos" className="rounded-full px-3 py-2 text-sm hover:bg-white/10" onClick={() => mover(segundo + 15)}>15 ↻</button>
+            <button type="button" aria-label="Adelantar 15 segundos" className="grid h-12 w-12 place-items-center rounded-full border border-borde hover:bg-stone-50" onClick={() => mover(segundo + 15)}><RotateCw size={19} /></button>
           </div>
 
           {/* RF-11.3 Velocidad y temporizador */}
           <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
             <label className="flex items-center gap-2">
-              <span className="text-stone-300">Velocidad</span>
-              <select className="rounded-md bg-white/10 px-2 py-1" value={velocidad} onChange={(e) => setVelocidad(Number(e.target.value))}>
-                {VELOCIDADES.map((v) => <option key={v} value={v} className="text-stone-900">{v}×</option>)}
+              <span className="text-sub">Velocidad</span>
+              <select className="h-9 rounded-xl border border-borde bg-campo px-2" value={velocidad} onChange={(e) => setVelocidad(Number(e.target.value))}>
+                {VELOCIDADES.map((v) => <option key={v} value={v}>{v}×</option>)}
               </select>
             </label>
             <label className="flex items-center gap-2">
-              <span className="text-stone-300">Apagar en</span>
+              <span className="text-sub">Apagar en</span>
               <select
-                className="rounded-md bg-white/10 px-2 py-1"
+                className="h-9 rounded-xl border border-borde bg-campo px-2"
                 value={apagarEn ? 'activo' : ''}
                 onChange={(e) => setApagarEn(e.target.value ? Date.now() + Number(e.target.value) * 60_000 : null)}
               >
-                <option value="" className="text-stone-900">No</option>
-                {apagarEn && <option value="activo" disabled className="text-stone-900">{restanteTemporizador} min</option>}
-                {TEMPORIZADORES.map((m) => <option key={m} value={m} className="text-stone-900">{m} min</option>)}
+                <option value="">No</option>
+                {apagarEn && <option value="activo" disabled>{restanteTemporizador} min</option>}
+                {TEMPORIZADORES.map((m) => <option key={m} value={m}>{m} min</option>)}
               </select>
             </label>
           </div>
-          {guardar.isError && <p className="text-center text-xs text-amber-300">No se pudo guardar la posición; se intentará otra vez.</p>}
+          {guardar.isError && <p className="text-center text-xs text-amber-700">No se pudo guardar la posición; se intentará otra vez.</p>}
         </section>
 
         {/* RF-11.4 Capítulos */}
-        <section className="rounded-lg border border-stone-200 bg-white p-4">
+        <section className="rounded-2xl border border-borde bg-tarjeta p-5 shadow-suave">
           <h2 className="mb-2 font-semibold">Capítulos</h2>
           {capitulos.length === 0 ? (
             <p className="text-sm text-stone-500">Este audiolibro no tiene capítulos.</p>
@@ -261,7 +263,7 @@ function Reproductor({ datos }: { datos: Escucha }) {
                   <button
                     type="button"
                     onClick={() => { mover(c.posicion_inicio); if (audio.current?.paused) alternar(); }}
-                    className={`flex w-full justify-between gap-2 rounded px-2 py-1.5 text-left ${actual?.numero === c.numero ? 'bg-amber-50 font-semibold text-amber-700' : 'hover:bg-stone-50'}`}
+                    className={`flex w-full justify-between gap-2 rounded-lg px-2 py-2 text-left ${actual?.numero === c.numero ? 'bg-stone-50 font-semibold text-cafe' : 'hover:bg-stone-50'}`}
                   >
                     <span>{/^\s*cap[ií]tulo\b/i.test(c.titulo) ? c.titulo : `${c.numero}. ${c.titulo}`}</span>
                     <span className="shrink-0 text-xs text-stone-500">{reloj(finDe(i) - c.posicion_inicio)}</span>

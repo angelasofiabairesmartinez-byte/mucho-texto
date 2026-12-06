@@ -6,6 +6,7 @@ import type { ColumnaReporte, FiltroPanel, ReporteTabla } from '@muchotexto/shar
 import { REPORTES, useReporte } from '../../api/panelReportes';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { dinero, fecha } from '../../ui/formato';
 
@@ -40,7 +41,7 @@ function Reporte({ def, filtro }: { def: (typeof REPORTES)[number]; filtro: Filt
   const t = q.data;
 
   return (
-    <li className="rounded-lg border border-stone-200 bg-white p-4">
+    <li className="rounded-2xl border border-stone-200 bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <h3 className="font-semibold">{def.titulo}</h3>
@@ -51,11 +52,11 @@ function Reporte({ def, filtro }: { def: (typeof REPORTES)[number]; filtro: Filt
           </p>
         </div>
         <div className="flex gap-2">
-          <button type="button" aria-expanded={abierto} onClick={() => setAbierto((a) => !a)} className="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50">
+          <button type="button" aria-expanded={abierto} onClick={() => setAbierto((a) => !a)} className="rounded-xl border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50">
             {abierto ? 'Ocultar' : 'Ver reporte'}
           </button>
           {t && (
-            <button type="button" onClick={() => descargarCsv(def.id, t)} className="rounded-md bg-stone-900 px-3 py-1.5 text-sm text-white">
+            <button type="button" onClick={() => descargarCsv(def.id, t)} className="rounded-xl bg-boton px-3 py-1.5 text-sm text-boton-texto">
               Descargar CSV
             </button>
           )}
@@ -64,11 +65,11 @@ function Reporte({ def, filtro }: { def: (typeof REPORTES)[number]; filtro: Filt
 
       {abierto && (
         <div className="mt-3">
-          {q.isPending && <p className="text-sm text-stone-500">Cargando…</p>}
+          {q.isPending && <Cargando tipo="indicadores" />}
           {q.isError && <Mensaje tipo="error">{q.error.message}</Mensaje>}
           {t && t.filas.length === 0 && <p className="text-sm text-stone-500">No hay datos con ese filtro.</p>}
           {t && t.filas.length > 0 && (
-            <div className="max-h-96 overflow-auto rounded-md border border-stone-200">
+            <div className="max-h-96 overflow-auto rounded-xl border border-stone-200">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-stone-50">
                   <tr className="text-left text-xs text-stone-600">

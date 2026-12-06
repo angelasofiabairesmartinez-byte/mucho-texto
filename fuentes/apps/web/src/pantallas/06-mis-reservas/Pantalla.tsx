@@ -9,6 +9,8 @@ import { useCancelarReserva, useMisReservas } from '../../api/cuenta';
 import { Boton } from '../../ui/Boton';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Vacio } from '../../ui/Vacio';
+import { Cargando } from '../../ui/Cargando';
 import { Portada } from '../../ui/Portada';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { fecha } from '../../ui/formato';
@@ -24,7 +26,7 @@ export function MisReservas() {
   const cancelar = useCancelarReserva();
   const [confirmar, setConfirmar] = useState<number | null>(null);
 
-  if (reservas.isPending) return <Mensaje>Cargando…</Mensaje>;
+  if (reservas.isPending) return <Cargando tipo="libro" />;
   if (reservas.isError) return <Mensaje tipo="error">{reservas.error.message}</Mensaje>;
   const { activas, anteriores } = reservas.data;
 
@@ -49,7 +51,7 @@ export function MisReservas() {
                 <div className="flex gap-3">
                   <Portada titulo={r.titulo} className="h-20 w-14 shrink-0 text-sm" />
                   <div className="min-w-0 flex-1 space-y-1">
-                    <Link to={`/libros/${r.libro_id}`} className="font-medium leading-tight hover:underline">{r.titulo}</Link>
+                    <Link to={`/libros/${r.libro_id}`} className="font-serif font-semibold leading-tight hover:underline">{r.titulo}</Link>
                     <p className="text-sm text-stone-600">{r.autores ?? 'Autor desconocido'}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {r.disponible ? <Etiqueta tono="exito">Disponible para retirar</Etiqueta> : <Etiqueta tono="aviso">Pendiente</Etiqueta>}
@@ -66,7 +68,7 @@ export function MisReservas() {
                         Retíralo en <strong>{r.sucursal}</strong> antes del{' '}
                         <strong>{r.fecha_limite_retiro ? fecha(r.fecha_limite_retiro) : '—'}</strong>.
                       </p>
-                      <Link to="/perfil" className="inline-block rounded-md bg-stone-900 px-4 py-2 font-medium text-white">Mostrar credencial QR</Link>
+                      <Link to="/perfil" className="inline-block rounded-xl bg-boton px-4 py-2 font-semibold text-boton-texto">Mostrar credencial QR</Link>
                     </>
                   ) : (
                     /* RF-06.2 Posición en la fila */
@@ -77,9 +79,9 @@ export function MisReservas() {
 
                   {/* RF-06.4 Cancelar reserva (con confirmación) */}
                   {confirmar === r.reserva_id ? (
-                    <div className="flex flex-wrap items-center gap-2 rounded-md bg-red-50 p-2">
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-red-50 p-2">
                       <span className="text-red-800">¿Cancelar esta reserva?</span>
-                      <Boton className="bg-red-700 hover:bg-red-600" disabled={cancelar.isPending} onClick={() => cancelar.mutate(r.reserva_id, { onSettled: () => setConfirmar(null) })}>
+                      <Boton variante="confirmarPeligro" disabled={cancelar.isPending} onClick={() => cancelar.mutate(r.reserva_id, { onSettled: () => setConfirmar(null) })}>
                         {cancelar.isPending ? 'Cancelando…' : 'Sí, cancelar'}
                       </Boton>
                       <button type="button" className="text-stone-600 underline" onClick={() => setConfirmar(null)}>No</button>
@@ -98,7 +100,7 @@ export function MisReservas() {
         {/* RF-06.5 Historial de reservas */}
         <Tarjeta titulo="Anteriores" className="h-fit">
           {anteriores.length === 0 ? (
-            <p className="text-sm text-stone-500">Sin reservas anteriores.</p>
+            <Vacio emoji="🧾">Historial de reservas: limpio como libro nuevo.</Vacio>
           ) : (
             <ul className="divide-y divide-stone-100 text-sm">
               {anteriores.map((r) => (

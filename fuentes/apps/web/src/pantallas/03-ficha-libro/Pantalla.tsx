@@ -4,6 +4,9 @@
 // Datos reales: GET /api/libros/:id (contrato en packages/shared/src/cliente.ts).
 import { Link, useParams } from 'react-router';
 import { useAlternarDeseo, useFicha } from '../../api/ficha';
+import { ArrowLeft, Heart } from 'lucide-react';
+import { Boton } from '../../ui/Boton';
+import { Cargando } from '../../ui/Cargando';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
 import { Portada } from '../../ui/Portada';
@@ -19,7 +22,7 @@ export function FichaLibro() {
   const deseo = useAlternarDeseo(id);
 
   if (!Number.isInteger(id) || id <= 0) return <Mensaje tipo="error">Libro no válido.</Mensaje>;
-  if (ficha.isPending) return <Mensaje>Cargando…</Mensaje>;
+  if (ficha.isPending) return <Cargando tipo="libro" />;
   if (ficha.isError) return <Mensaje tipo="error">{ficha.error.message}</Mensaje>;
 
   const libro = ficha.data;
@@ -36,64 +39,83 @@ export function FichaLibro() {
 
   return (
     <div className="space-y-6">
-      <Link to="/" className="text-sm text-stone-600 underline">← Volver al catálogo</Link>
+      <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-dorado hover:underline">
+        <ArrowLeft size={15} /> Volver al catálogo
+      </Link>
 
-      <div className="grid gap-6 md:grid-cols-[12rem_1fr_16rem]">
-        <Portada titulo={libro.titulo} ruta={libro.ruta_portada} className="aspect-[2/3] w-40 text-3xl md:w-full" />
+      <div className="grid items-start gap-6 md:grid-cols-[13rem_1fr] xl:grid-cols-[15rem_1fr_20rem]">
+        <div className="flex flex-col items-center gap-3 md:items-stretch">
+          <Portada titulo={libro.titulo} ruta={libro.ruta_portada} autor={libro.autores ?? undefined} className="aspect-[2/3] w-44 md:w-full" />
+          {/* RF-03.8 Lista de deseos */}
+          {libro.cliente && (
+            <Boton variante="secundario" onClick={() => deseo.mutate(!enDeseos)} disabled={deseo.isPending} aria-pressed={enDeseos} className="w-full">
+              <Heart size={16} className={enDeseos ? 'fill-red-600 text-red-600' : ''} />
+              {enDeseos ? 'Quitar de la lista de deseos' : 'Agregar a la lista de deseos'}
+            </Boton>
+          )}
+        </div>
 
         {/* RF-03.1 Información del libro */}
-        <section className="min-w-0 space-y-3">
-          <div className="flex items-start justify-between gap-3">
-            <h1 className="text-2xl font-semibold leading-tight">{libro.titulo}</h1>
-            {/* RF-03.8 Lista de deseos */}
-            {libro.cliente && (
-              <button
-                type="button"
-                onClick={() => deseo.mutate(!enDeseos)}
-                disabled={deseo.isPending}
-                aria-pressed={enDeseos}
-                aria-label={enDeseos ? 'Quitar de la lista de deseos' : 'Agregar a la lista de deseos'}
-                className="text-2xl leading-none"
-              >
-                <span className={enDeseos ? 'text-red-600' : 'text-stone-400'}>{enDeseos ? '♥' : '♡'}</span>
-              </button>
-            )}
-          </div>
-          <p className="text-stone-700">{libro.autores ?? 'Autor desconocido'}</p>
+        <section className="min-w-0 space-y-4">
           <div className="flex flex-wrap gap-1.5">
             {lista(libro.categorias).map((c) => <Etiqueta key={c}>{c}</Etiqueta>)}
+            {libro.tiene_texto && <Etiqueta tono="info">Digital</Etiqueta>}
+            {libro.tiene_audio && <Etiqueta tono="exito">Audiolibro</Etiqueta>}
           </div>
-          <p className="text-xl font-semibold">{dinero(libro.precio_venta)}</p>
-          {libro.descripcion && <p className="text-stone-700">{libro.descripcion}</p>}
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <div>
+            <h1 className="text-[2rem] leading-tight">{libro.titulo}</h1>
+            <p className="mt-1 text-[15px] text-sub">{libro.autores ?? 'Autor desconocido'}</p>
+          </div>
+          {libro.descripcion && <p className="text-[15px] leading-relaxed">{libro.descripcion}</p>}
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 rounded-2xl border border-borde bg-tarjeta px-5 py-2 text-sm shadow-suave">
             {datos.filter(([, v]) => v !== null && v !== '').map(([k, v]) => (
-              <div key={k} className="contents">
-                <dt className="text-stone-500">{k}</dt>
+              <div key={k} className="contents [&:not(:last-child)>*]:border-b [&>*]:border-borde [&>*]:py-2.5">
+                <dt className="text-sub">{k}</dt>
                 <dd>{v}</dd>
               </div>
             ))}
           </dl>
+          <div className="xl:hidden">
+            <Lateral libro={libro} disponibles={disponibles} />
+          </div>
+          <Resenas libro={libro} />
         </section>
 
-        <aside className="space-y-4">
-          {/* RF-03.2 Disponibilidad */}
-          <Tarjeta titulo="Disponibilidad">
-            <p className="font-medium">{disponibles > 0 ? `${disponibles} ${disponibles === 1 ? 'ejemplar disponible' : 'ejemplares disponibles'}` : 'Sin ejemplares disponibles'}</p>
-            <ul className="mt-1 space-y-0.5 text-sm text-stone-600">
-              {libro.disponibilidad.map((s) => <li key={s.sucursal_id}>{s.sucursal}: {s.disponibles}</li>)}
-            </ul>
-            {libro.cliente && (
-              <p className="mt-2 text-sm text-stone-600">
-                Tienes {libro.cliente.prestamos_activos} de {libro.cliente.limite_prestamos} préstamos en uso.
-              </p>
-            )}
-          </Tarjeta>
-          <Acciones libro={libro} />
-          <EnLaWeb libroId={libro.libro_id} />
+        <aside className="hidden space-y-4 xl:block">
+          <Lateral libro={libro} disponibles={disponibles} />
         </aside>
       </div>
+    </div>
+  );
+}
 
-      <Resenas libro={libro} />
+function Lateral({ libro, disponibles }: { libro: NonNullable<ReturnType<typeof useFicha>['data']>; disponibles: number }) {
+  return (
+    <div className="space-y-4">
+      <Tarjeta>
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <span className="font-serif text-2xl font-semibold text-titulo">{dinero(libro.precio_venta)}</span>
+          <Etiqueta tono={disponibles > 0 ? 'exito' : 'aviso'}>{disponibles > 0 ? `${disponibles} disponibles` : 'Sin ejemplares'}</Etiqueta>
+        </div>
+        <Acciones libro={libro} />
+      </Tarjeta>
+      {/* RF-03.2 Disponibilidad */}
+      <Tarjeta titulo="Disponibilidad">
+        <ul className="divide-y divide-stone-100 text-sm">
+          {libro.disponibilidad.map((s) => (
+            <li key={s.sucursal_id} className="flex justify-between py-2">
+              <span>{s.sucursal}</span>
+              <b className={s.disponibles ? '' : 'font-normal text-sub'}>{s.disponibles}</b>
+            </li>
+          ))}
+        </ul>
+        {libro.cliente && (
+          <p className="mt-2 text-sm text-sub">
+            Tienes {libro.cliente.prestamos_activos} de {libro.cliente.limite_prestamos} préstamos en uso.
+          </p>
+        )}
+      </Tarjeta>
+      <EnLaWeb libroId={libro.libro_id} />
     </div>
   );
 }

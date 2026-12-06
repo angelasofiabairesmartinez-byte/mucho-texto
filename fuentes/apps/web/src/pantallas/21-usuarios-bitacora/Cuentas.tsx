@@ -6,13 +6,14 @@ import { useCuentas } from '../../api/usuariosBitacora';
 import { Boton } from '../../ui/Boton';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { DetalleCuenta } from './DetalleCuenta';
 import { NuevaCuenta } from './NuevaCuenta';
 import type { Salto } from './Pantalla';
 
 const sinFiltros: FiltrosCuentas = { texto: '', rol_id: null, estado: null, tipo: null };
-const selector = 'rounded-md border border-stone-300 bg-white px-2 py-2 text-sm';
+const selector = 'rounded-xl border border-stone-300 bg-white px-2 py-2 text-sm';
 
 type Props = {
   opciones: OpcionesUsuarios;
@@ -71,7 +72,7 @@ export function Cuentas({ opciones, abrir, crearPara, verBitacora }: Props) {
               value={filtros.texto}
               onChange={(e) => cambiar({ texto: e.target.value })}
               placeholder="Usuario, nombre, correo o código (EMP-010)"
-              className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
             />
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <select aria-label="Rol" className={`${selector} col-span-2 sm:col-span-1`} value={filtros.rol_id ?? ''} onChange={(e) => cambiar({ rol_id: Number(e.target.value) || null })}>
@@ -95,11 +96,11 @@ export function Cuentas({ opciones, abrir, crearPara, verBitacora }: Props) {
           titulo={cuentas.data ? `${total} ${total === 1 ? 'cuenta' : 'cuentas'}${inactivas ? ` · ${inactivas} inactiva${inactivas > 1 ? 's' : ''}` : ''}` : 'Cuentas'}
           accion={hayFiltros && <button type="button" className="text-sm underline" onClick={() => setFiltros(sinFiltros)}>Quitar filtros</button>}
         >
-          {cuentas.isPending && <p className="text-sm text-stone-500">Cargando…</p>}
+          {cuentas.isPending && <Cargando />}
           {cuentas.isError && <Mensaje tipo="error">{cuentas.error.message}</Mensaje>}
           {cuentas.data?.length === 0 && <p className="text-sm text-stone-500">Ninguna cuenta coincide con la búsqueda.</p>}
           {!!cuentas.data?.length && (
-            <ul className="max-h-[32rem] divide-y divide-stone-100 overflow-y-auto rounded-md border border-stone-200">
+            <ul className="max-h-[32rem] divide-y divide-stone-100 overflow-y-auto rounded-xl border border-stone-200">
               {cuentas.data.map((c) => (
                 <li key={c.usuario_id}>
                   <button

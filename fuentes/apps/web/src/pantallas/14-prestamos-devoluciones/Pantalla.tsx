@@ -18,7 +18,7 @@ export function PrestamosDevoluciones() {
     <div className="max-w-3xl space-y-6">
       <header className="space-y-3">
         <h1 className="text-xl font-semibold">Préstamos y devoluciones</h1>
-        <div role="tablist" aria-label="Tipo de operación" className="inline-flex rounded-md border border-stone-300 bg-white p-1">
+        <div role="tablist" aria-label="Tipo de operación" className="inline-flex rounded-xl border border-stone-300 bg-white p-1">
           {pestanas.map((p) => (
             <button
               key={p.id}
@@ -26,7 +26,7 @@ export function PrestamosDevoluciones() {
               role="tab"
               aria-selected={activa === p.id}
               onClick={() => setActiva(p.id)}
-              className={`rounded px-4 py-1.5 text-sm ${activa === p.id ? 'bg-stone-900 text-white' : 'text-stone-700'}`}
+              className={`rounded px-4 py-1.5 text-sm ${activa === p.id ? 'bg-boton text-boton-texto' : 'text-stone-700'}`}
             >
               {p.texto}
             </button>

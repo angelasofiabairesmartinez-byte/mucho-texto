@@ -8,13 +8,15 @@ import { Boton } from '../../ui/Boton';
 import { EscanerCodigo, leerCarnet } from '../../ui/EscanerCodigo';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Vacio } from '../../ui/Vacio';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { dinero } from '../../ui/formato';
 import { DetalleCliente, tonoCredencial } from './DetalleCliente';
 import { FormularioCliente } from './FormularioCliente';
 
 const sinFiltros: FiltrosClientes = { texto: '', tipo_cliente_id: null, credencial: null };
-const selector = 'rounded-md border border-stone-300 bg-white px-2 py-2 text-sm';
+const selector = 'rounded-xl border border-stone-300 bg-white px-2 py-2 text-sm';
 
 export function ClientesCredenciales() {
   const [filtros, setFiltros] = useState(sinFiltros);
@@ -68,7 +70,7 @@ export function ClientesCredenciales() {
                   value={filtros.texto}
                   onChange={(e) => cambiar({ texto: e.target.value })}
                   placeholder="Ej. María, 9876 o 2"
-                  className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
                 />
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -91,11 +93,11 @@ export function ClientesCredenciales() {
             titulo={clientes.data ? `${clientes.data.length} ${clientes.data.length === 1 ? 'cliente' : 'clientes'}` : 'Clientes'}
             accion={hayFiltros && <button type="button" className="text-sm underline" onClick={() => setFiltros(sinFiltros)}>Quitar filtros</button>}
           >
-            {clientes.isPending && <p className="text-sm text-stone-500">Cargando…</p>}
+            {clientes.isPending && <Cargando tipo="cliente" />}
             {clientes.isError && <Mensaje tipo="error">{clientes.error.message}</Mensaje>}
-            {clientes.data?.length === 0 && <p className="text-sm text-stone-500">Ningún cliente coincide con la búsqueda.</p>}
+            {clientes.data?.length === 0 && <Vacio emoji="🔍">Nadie con ese nombre ha pasado por aquí (todavía).</Vacio>}
             {!!clientes.data?.length && (
-              <ul className="divide-y divide-stone-100 rounded-md border border-stone-200">
+              <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200">
                 {clientes.data.map((c) => (
                   <li key={c.cliente_id}>
                     <button

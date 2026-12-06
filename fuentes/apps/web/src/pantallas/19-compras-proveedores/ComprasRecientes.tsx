@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { FiltrosCompras } from '@muchotexto/shared';
 import { useCompraDetalle, useCompras, useProveedores } from '../../api/comprasProveedores';
 import { Mensaje } from '../../ui/Mensaje';
+import { Vacio } from '../../ui/Vacio';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { dinero, fecha } from '../../ui/formato';
 
-const selector = 'rounded-md border border-stone-300 bg-white px-2 py-2 text-sm';
+const selector = 'rounded-xl border border-stone-300 bg-white px-2 py-2 text-sm';
 const sinFiltros: FiltrosCompras = { proveedor_id: null, texto: '' };
 
 export function ComprasRecientes({ abrirCompra }: { abrirCompra?: number }) {
@@ -40,11 +42,11 @@ export function ComprasRecientes({ abrirCompra }: { abrirCompra?: number }) {
           titulo={compras.data ? `${compras.data.length} ${compras.data.length === 1 ? 'compra' : 'compras'}` : 'Compras'}
           accion={hayFiltros && <button type="button" className="text-sm underline" onClick={() => setFiltros(sinFiltros)}>Quitar filtros</button>}
         >
-          {compras.isPending && <p className="text-sm text-stone-500">Cargando…</p>}
+          {compras.isPending && <Cargando />}
           {compras.isError && <Mensaje tipo="error">{compras.error.message}</Mensaje>}
-          {compras.data?.length === 0 && <p className="text-sm text-stone-500">No hay compras con esos filtros.</p>}
+          {compras.data?.length === 0 && <Vacio emoji="🧾">Con tantos filtros no sobrevivió ninguna compra.</Vacio>}
           {!!compras.data?.length && (
-            <ul className="divide-y divide-stone-100 rounded-md border border-stone-200">
+            <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200">
               {compras.data.map((c) => (
                 <li key={c.compra_proveedor_id}>
                   <button
@@ -75,7 +77,7 @@ export function ComprasRecientes({ abrirCompra }: { abrirCompra?: number }) {
         {elegida === null ? (
           <Mensaje>Elige una compra de la lista para ver sus libros, cantidades y costos.</Mensaje>
         ) : detalle.isPending ? (
-          <Mensaje>Cargando…</Mensaje>
+          <Cargando />
         ) : detalle.isError ? (
           <Mensaje tipo="error">{detalle.error.message}</Mensaje>
         ) : (

@@ -9,6 +9,8 @@ import { useCarrito } from '../../carrito/carrito';
 import { Boton } from '../../ui/Boton';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Vacio } from '../../ui/Vacio';
+import { Cargando } from '../../ui/Cargando';
 import { Portada } from '../../ui/Portada';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { dia, dinero } from '../../ui/formato';
@@ -20,7 +22,7 @@ export function ListaDeseos() {
   const carrito = useCarrito();
   const [agregado, setAgregado] = useState<string | null>(null);
 
-  if (deseos.isPending) return <Mensaje>Cargando…</Mensaje>;
+  if (deseos.isPending) return <Cargando tipo="libro" />;
   if (deseos.isError) return <Mensaje tipo="error">{deseos.error.message}</Mensaje>;
   const libros = deseos.data;
   const conDescuento = libros.filter((l) => l.precio_con_descuento !== null).length;
@@ -43,7 +45,7 @@ export function ListaDeseos() {
           </p>
         </div>
         {carrito.cantidad > 0 && (
-          <Link to="/carrito" className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm hover:bg-stone-100">
+          <Link to="/carrito" className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm hover:bg-stone-100">
             🛒 Ir al carrito ({carrito.cantidad})
           </Link>
         )}
@@ -54,10 +56,9 @@ export function ListaDeseos() {
       {aviso.isError && <Mensaje tipo="error">{aviso.error.message}</Mensaje>}
 
       {libros.length === 0 ? (
-        <Mensaje>
-          Tu lista está vacía. Toca ♡ en la ficha de un libro para guardarlo aquí.{' '}
-          <Link to="/" className="underline">Ver el catálogo</Link>
-        </Mensaje>
+        <Vacio emoji="♡" accion={<Link to="/" className="font-semibold text-dorado underline">Ver el catálogo</Link>}>
+          Tu lista de deseos está más vacía que la biblioteca un viernes en la noche.
+        </Vacio>
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {libros.map((l) => {

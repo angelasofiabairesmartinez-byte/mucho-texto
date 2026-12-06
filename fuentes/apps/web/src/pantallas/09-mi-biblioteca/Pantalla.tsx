@@ -7,6 +7,8 @@ import { Link } from 'react-router';
 import type { MiBiblioteca as Datos } from '@muchotexto/shared';
 import { useMiBiblioteca } from '../../api/cuenta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Vacio } from '../../ui/Vacio';
+import { Cargando } from '../../ui/Cargando';
 import { Portada } from '../../ui/Portada';
 import { Tarjeta } from '../../ui/Tarjeta';
 
@@ -33,7 +35,7 @@ const destino = (r: Recurso) => (r.tipo === 'T' ? `/leer/${r.recurso_id}` : `/es
 
 function TarjetaRecurso({ r }: { r: Recurso }) {
   return (
-    <Link to={destino(r)} className="flex gap-3 rounded-lg border border-stone-200 bg-white p-3 hover:border-stone-400">
+    <Link to={destino(r)} className="flex gap-3 rounded-2xl border border-stone-200 bg-white p-3 hover:border-stone-400">
       <Portada titulo={r.titulo} className="h-20 w-14 shrink-0 text-sm" />
       <div className="min-w-0 flex-1 space-y-1">
         <p className="text-xs text-stone-500">{r.tipo === 'T' ? '📖 eBook' : '🎧 Audiolibro'}</p>
@@ -53,7 +55,7 @@ export function MiBiblioteca() {
   const biblioteca = useMiBiblioteca();
   const [pestana, setPestana] = useState<Pestana>('leyendo');
 
-  if (biblioteca.isPending) return <Mensaje>Cargando…</Mensaje>;
+  if (biblioteca.isPending) return <Cargando tipo="libro" />;
   if (biblioteca.isError) return <Mensaje tipo="error">{biblioteca.error.message}</Mensaje>;
   const { recursos, disponibles, notas } = biblioteca.data;
 
@@ -80,7 +82,7 @@ export function MiBiblioteca() {
             key={p}
             role="tab"
             aria-selected={pestana === p}
-            className={`rounded-full px-3 py-1 text-sm ${pestana === p ? 'bg-stone-900 text-white' : 'border border-stone-300 bg-white'}`}
+            className={`rounded-full px-3 py-1 text-sm ${pestana === p ? 'bg-boton text-boton-texto' : 'border border-stone-300 bg-white'}`}
             onClick={() => setPestana(p)}
           >
             {nombres[p]} ({grupos[p].length})
@@ -89,9 +91,9 @@ export function MiBiblioteca() {
       </div>
 
       {lista.length === 0 ? (
-        <Mensaje>
-          {pestana === 'terminados' ? 'Todavía no has terminado ningún libro.' : 'Nada por aquí. Abre un libro digital desde su ficha para empezar.'}
-        </Mensaje>
+        <Vacio emoji={pestana === 'terminados' ? '🏁' : '📖'}>
+          {pestana === 'terminados' ? 'Todavía no has terminado ningún libro. ¡La meta te espera!' : 'Nada por aquí. Abre un libro digital desde su ficha para empezar.'}
+        </Vacio>
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {lista.map((r) => <TarjetaRecurso key={r.recurso_id} r={r} />)}

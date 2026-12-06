@@ -1,6 +1,7 @@
 // RF-18.3 Unidades por sucursal: disponibles, reservadas y dañadas de cada sucursal.
 import { useUnidadesSucursal } from '../../api/panelReportes';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 
 const numero = (n: number) => n.toLocaleString('es-HN');
@@ -12,7 +13,7 @@ export function UnidadesSucursal() {
 
   return (
     <Tarjeta titulo="Unidades por sucursal">
-      {q.isPending && <p className="text-sm text-stone-500">Cargando…</p>}
+      {q.isPending && <Cargando tipo="indicadores" />}
       {q.isError && <Mensaje tipo="error">{q.error.message}</Mensaje>}
       {!!lista.length && (
         <>
