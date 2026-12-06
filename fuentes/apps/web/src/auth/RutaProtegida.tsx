@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { useSesion } from './sesion';
 import { Mensaje } from '../ui/Mensaje';
+import { Cargando } from '../ui/Cargando';
 
 export function RutaProtegida({
   roles,
@@ -16,7 +17,7 @@ export function RutaProtegida({
   const location = useLocation();
 
   if (sesion.cargando) {
-    return <Mensaje tipo="info">Comprobando sesión...</Mensaje>;
+    return <Cargando tipo="sesion" />;
   }
 
   if (sesion.error) {
@@ -47,7 +48,7 @@ export function RutaProtegida({
   }
 
   if (!sesion.rol) {
-    return <Mensaje tipo="info">Cargando permisos...</Mensaje>;
+    return <Cargando tipo="sesion" />;
   }
 
   if (!roles.includes(sesion.rol) && sesion.rol !== 'Administrador') {

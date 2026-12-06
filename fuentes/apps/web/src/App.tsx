@@ -6,6 +6,7 @@ import { RutaProtegida } from './auth/RutaProtegida';
 import { useSesion } from './auth/sesion';
 import { PantallaPendiente } from './ui/PantallaPendiente';
 import { Mensaje } from './ui/Mensaje';
+import { Cargando } from './ui/Cargando';
 import { PantallaInicioSesion } from './pantallas/02-inicio-sesion/Pantalla';
 import { PantallaRegistroGoogle } from './pantallas/02-completar-registro/Pantalla';
 
@@ -13,7 +14,7 @@ function RutaLogin() {
   const sesion = useSesion();
 
   if (sesion.cargando) {
-    return <PantallaPendiente numero="02" titulo="Comprobando sesión" />;
+    return <Cargando tipo="sesion" className="min-h-screen justify-center" />;
   }
 
   if (sesion.error) {
@@ -39,7 +40,7 @@ function RutaRegistro() {
   const sesion = useSesion();
 
   if (sesion.cargando) {
-    return <PantallaPendiente numero="07" titulo="Comprobando registro" />;
+    return <Cargando tipo="sesion" className="min-h-screen justify-center" />;
   }
 
   if (sesion.error) {
