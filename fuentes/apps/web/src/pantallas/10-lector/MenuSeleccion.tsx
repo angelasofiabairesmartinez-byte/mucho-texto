@@ -21,7 +21,7 @@ type Props = {
 export function MenuSeleccion({ seleccion, noche, alSubrayar, alAnotar, alCopiar, alCerrar }: Props) {
   const [escribiendo, setEscribiendo] = useState(false);
   const [nota, setNota] = useState('');
-  const fondo = noche ? 'bg-stone-700 text-white' : 'bg-stone-900 text-white';
+  const fondo = noche ? 'bg-[#2a211b] text-[#f1e6d6]' : 'bg-boton text-boton-texto';
   // Arriba de la selección, sin salirse de la pantalla.
   const izquierda = Math.min(Math.max(seleccion.x, 140), window.innerWidth - 140);
   const arriba = Math.max(seleccion.y - 52, 8);
@@ -49,11 +49,11 @@ export function MenuSeleccion({ seleccion, noche, alSubrayar, alAnotar, alCopiar
             value={nota}
             onChange={(e) => setNota(e.target.value)}
             placeholder="Escribe tu nota…"
-            className="w-full rounded-md p-2 text-sm text-stone-900"
+            className="w-full rounded-xl bg-[#fffdf8] p-2 text-sm text-[#1a1d24]"
           />
           <div className="flex justify-end gap-2 text-sm">
             <button type="button" className="px-2 py-1 opacity-80" onClick={alCerrar}>Cancelar</button>
-            <button type="submit" className="rounded-md bg-amber-500 px-3 py-1 font-medium text-stone-900" disabled={!nota.trim()}>Guardar</button>
+            <button type="submit" className="rounded-xl bg-[#c9963a] px-3 py-1 font-semibold text-[#1d1611]" disabled={!nota.trim()}>Guardar</button>
           </div>
         </form>
       ) : (

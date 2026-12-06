@@ -10,9 +10,10 @@ import { Boton } from '../../ui/Boton';
 import { Campo } from '../../ui/Campo';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { fecha } from '../../ui/formato';
 
-const selector = 'w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm';
+const selector = 'w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm';
 
 export function Stock({ l }: { l: LibroDetalle }) {
   const opciones = useOpcionesInventario();
@@ -22,7 +23,7 @@ export function Stock({ l }: { l: LibroDetalle }) {
   const total = l.stock.reduce((s, x) => ({ disponible: s.disponible + x.disponible, danada: s.danada + x.danada, reservada: s.reservada + x.reservada }), { disponible: 0, danada: 0, reservada: 0 });
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto rounded-md border border-stone-200">
+      <div className="overflow-x-auto rounded-xl border border-stone-200">
         <table className="w-full text-sm">
           <thead className="bg-stone-50 text-left text-stone-500">
             <tr>
@@ -95,7 +96,7 @@ export function Movimientos({ l }: { l: LibroDetalle }) {
 
   return (
     <div className="space-y-4">
-      <form onSubmit={enviar} noValidate className="space-y-3 rounded-md border border-stone-200 p-3">
+      <form onSubmit={enviar} noValidate className="space-y-3 rounded-xl border border-stone-200 p-3">
         <p className="text-sm font-medium">Registrar movimiento · hay {disponibleAqui} disponibles aquí</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block space-y-1">
@@ -137,11 +138,11 @@ export function Movimientos({ l }: { l: LibroDetalle }) {
 
       <div className="space-y-2">
         <h3 className="text-sm font-semibold">Historial</h3>
-        {movimientos.isPending && <p className="text-sm text-stone-500">Cargando…</p>}
+        {movimientos.isPending && <Cargando tipo="libro" />}
         {movimientos.isError && <Mensaje tipo="error">{movimientos.error.message}</Mensaje>}
         {movimientos.data?.length === 0 && <p className="text-sm text-stone-500">Este libro no tiene movimientos.</p>}
         {!!movimientos.data?.length && (
-          <ul className="divide-y divide-stone-100 rounded-md border border-stone-200 text-sm">
+          <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200 text-sm">
             {movimientos.data.map((m) => (
               <li key={m.movimiento_id} className="space-y-1 px-3 py-2">
                 <div className="flex items-center justify-between gap-2">

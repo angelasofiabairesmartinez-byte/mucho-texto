@@ -6,6 +6,7 @@ import { CobrarVenta, type ClienteCaja, type LibroCaja, type OpcionesCaja } from
 import { calcularLinea, descuentosPara, useCobrarVenta, useLibrosCaja } from '../../api/caja';
 import { Boton } from '../../ui/Boton';
 import { Mensaje } from '../../ui/Mensaje';
+import { Vacio } from '../../ui/Vacio';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { dinero } from '../../ui/formato';
 import { ElegirCliente } from './ElegirCliente';
@@ -20,7 +21,7 @@ const numero = (texto: string) => (texto.trim() === '' ? 0 : Number(texto));
 let siguienteClave = 1;
 const pagoNuevo = (formaPagoId: number): Pago => ({ clave: siguienteClave++, formaPagoId, monto: '', referencia: '' });
 
-const select = 'w-full rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm';
+const select = 'w-full rounded-xl border border-stone-300 bg-white px-2 py-1.5 text-sm';
 
 export function Venta({ opciones, onCobrarMultas }: { opciones: OpcionesCaja; onCobrarMultas: (clienteId: number) => void }) {
   const [cliente, setCliente] = useState<ClienteCaja | null>(null);
@@ -158,7 +159,7 @@ export function Venta({ opciones, onCobrarMultas }: { opciones: OpcionesCaja; on
         <Tarjeta titulo="1. Cliente (opcional)">
           <ElegirCliente opcional onCliente={alCliente} />
           {cliente && cliente.multas_pendientes > 0 && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
               <span>Tiene multas pendientes por {dinero(cliente.multas_pendientes)}.</span>
               <button type="button" onClick={() => onCobrarMultas(cliente.cliente_id)} className="font-medium underline">
                 Cobrar multas
@@ -178,11 +179,11 @@ export function Venta({ opciones, onCobrarMultas }: { opciones: OpcionesCaja; on
               setAvisoLibros(null);
             }}
             placeholder="Busca por título, ISBN o número de libro"
-            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
           />
           {avisoLibros && <div className="mt-2"><Mensaje tipo="error">{avisoLibros}</Mensaje></div>}
           {buscar.trim().length >= 2 && (
-            <div className="mt-2 rounded-md border border-stone-200">
+            <div className="mt-2 rounded-xl border border-stone-200">
               {encontrados.isPending ? (
                 <p className="px-3 py-2 text-sm text-stone-500">Buscando…</p>
               ) : encontrados.isError ? (
@@ -217,11 +218,11 @@ export function Venta({ opciones, onCobrarMultas }: { opciones: OpcionesCaja; on
 
           {/* La venta: una fila por libro con su cantidad, descuento e impuesto (RF-15.3) */}
           {lineas.length === 0 ? (
-            <p className="mt-3 text-sm text-stone-500">Todavía no hay libros en la venta.</p>
+            <Vacio emoji="🛒">La caja espera su primer libro con mucha ilusión.</Vacio>
           ) : (
             <ul className="mt-3 space-y-2">
               {calculadas.map((l) => (
-                <li key={l.libro.libro_id} className="space-y-2 rounded-md border border-stone-200 p-3">
+                <li key={l.libro.libro_id} className="space-y-2 rounded-xl border border-stone-200 p-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-medium">{l.libro.titulo}</p>
@@ -238,7 +239,7 @@ export function Venta({ opciones, onCobrarMultas }: { opciones: OpcionesCaja; on
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                     <div>
                       <span className="mb-1 block text-xs text-stone-500">Cantidad</span>
-                      <div className="inline-flex items-center rounded-md border border-stone-300">
+                      <div className="inline-flex items-center rounded-xl border border-stone-300">
                         <button type="button" aria-label="Uno menos" onClick={() => cambiarCantidad(l, l.cantidad - 1)} className="px-2 py-1">−</button>
                         <span className="w-8 text-center text-sm">{l.cantidad}</span>
                         <button type="button" aria-label="Uno más" onClick={() => cambiarCantidad(l, l.cantidad + 1)} className="px-2 py-1">+</button>
@@ -293,7 +294,7 @@ export function Venta({ opciones, onCobrarMultas }: { opciones: OpcionesCaja; on
         <Tarjeta titulo="4. Pago">
           <div className="space-y-3">
             {pagos.map((p) => (
-              <div key={p.clave} className="space-y-2 rounded-md border border-stone-200 p-3">
+              <div key={p.clave} className="space-y-2 rounded-xl border border-stone-200 p-3">
                 <div className="flex gap-2">
                   <select
                     aria-label="Forma de pago"
@@ -323,13 +324,13 @@ export function Venta({ opciones, onCobrarMultas }: { opciones: OpcionesCaja; on
                     placeholder="Monto"
                     value={p.monto}
                     onChange={(e) => cambiarPago(p.clave, { monto: e.target.value })}
-                    className="min-w-0 flex-1 rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm"
+                    className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm"
                   />
                   {falta > 0 && (
                     <button
                       type="button"
                       onClick={() => cambiarPago(p.clave, { monto: String(redondear(numero(p.monto) + falta)) })}
-                      className="shrink-0 rounded-md border border-stone-300 px-2 text-xs hover:bg-stone-100"
+                      className="shrink-0 rounded-xl border border-stone-300 px-2 text-xs hover:bg-stone-100"
                     >
                       Lo que falta
                     </button>
@@ -342,7 +343,7 @@ export function Venta({ opciones, onCobrarMultas }: { opciones: OpcionesCaja; on
                     maxLength={80}
                     value={p.referencia}
                     onChange={(e) => cambiarPago(p.clave, { referencia: e.target.value })}
-                    className="w-full rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm"
+                    className="w-full rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm"
                   />
                 )}
               </div>
@@ -370,7 +371,7 @@ export function Venta({ opciones, onCobrarMultas }: { opciones: OpcionesCaja; on
                   placeholder={String(enEfectivo)}
                   value={recibido}
                   onChange={(e) => setRecibido(e.target.value)}
-                  className="w-full rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm"
+                  className="w-full rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm"
                 />
                 {cambio !== null && (
                   <span className={`block text-sm ${cambio < 0 ? 'text-red-700' : 'text-green-700'}`}>

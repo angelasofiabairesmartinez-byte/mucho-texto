@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { useOpcionesCompras } from '../../api/comprasProveedores';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { ComprasRecientes } from './ComprasRecientes';
 import { NuevaCompra } from './NuevaCompra';
 import { Proveedores } from './Proveedores';
@@ -22,7 +23,7 @@ export function ComprasProveedores() {
   const [verCompra, setVerCompra] = useState<{ id: number; vez: number } | null>(null);
   const opciones = useOpcionesCompras();
 
-  if (opciones.isPending) return <Mensaje>Cargando…</Mensaje>;
+  if (opciones.isPending) return <Cargando />;
   if (opciones.isError) return <Mensaje tipo="error">{opciones.error.message}</Mensaje>;
 
   return (
@@ -32,7 +33,7 @@ export function ComprasProveedores() {
           <h1 className="text-xl font-semibold">Compras y proveedores</h1>
           <p className="text-sm text-stone-500">{opciones.data.sucursal.nombre}</p>
         </div>
-        <div role="tablist" aria-label="Sección" className="flex w-full rounded-md border border-stone-300 bg-white p-1 sm:inline-flex sm:w-auto">
+        <div role="tablist" aria-label="Sección" className="flex w-full rounded-xl border border-stone-300 bg-white p-1 sm:inline-flex sm:w-auto">
           {pestanas.map((p) => (
             <button
               key={p.id}
@@ -40,7 +41,7 @@ export function ComprasProveedores() {
               role="tab"
               aria-selected={activa === p.id}
               onClick={() => setActiva(p.id)}
-              className={`whitespace-nowrap rounded px-3 py-1.5 sm:px-4 text-sm ${activa === p.id ? 'bg-stone-900 text-white' : 'text-stone-700'}`}
+              className={`whitespace-nowrap rounded px-3 py-1.5 sm:px-4 text-sm ${activa === p.id ? 'bg-boton text-boton-texto' : 'text-stone-700'}`}
             >
               {/* En el teléfono va el nombre corto para que quepan las tres */}
               <span className="sm:hidden">{p.corto}</span>

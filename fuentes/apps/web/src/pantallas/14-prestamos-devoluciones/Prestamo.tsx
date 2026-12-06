@@ -117,7 +117,7 @@ export function Prestamo() {
               {ids.length === 0 ? (
                 <p className="text-sm text-stone-500">Todavía no hay libros en la lista.</p>
               ) : (
-                <ul className="divide-y divide-stone-100 rounded-md border border-stone-200">
+                <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200">
                   {ids.map((id) => (
                     <li key={id} className="flex items-center justify-between gap-3 px-3 py-2">
                       <div className="min-w-0">

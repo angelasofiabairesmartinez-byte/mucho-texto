@@ -39,7 +39,7 @@ export function Catalogos({ catalogos, original, cambiar }: Props) {
             type="button"
             onClick={() => setElegido(c)}
             aria-current={elegido === c}
-            className={`flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-md border px-3 py-2 text-left text-sm ${elegido === c ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 bg-white hover:bg-stone-50'}`}
+            className={`flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-xl border px-3 py-2 text-left text-sm ${elegido === c ? 'border-boton bg-boton font-semibold text-boton-texto' : 'border-stone-200 bg-white hover:bg-stone-50'}`}
           >
             <span>{CATALOGOS[c].nombre}</span>
             {cambiosEn(c) > 0 && <span className="rounded-full bg-amber-400 px-1.5 text-xs font-semibold text-stone-900">{cambiosEn(c)}</span>}

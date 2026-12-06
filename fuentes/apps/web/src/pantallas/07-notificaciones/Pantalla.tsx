@@ -8,6 +8,8 @@ import { TIPOS_NOTIFICACION, type Notificacion, type TipoNotificacion } from '@m
 import { useMarcarLeida, useMarcarTodas, useNotificaciones } from '../../api/avisos';
 import { Boton } from '../../ui/Boton';
 import { Mensaje } from '../../ui/Mensaje';
+import { Vacio } from '../../ui/Vacio';
+import { Cargando } from '../../ui/Cargando';
 import { dia } from '../../ui/formato';
 
 const estilo: Record<TipoNotificacion, { icono: string; fondo: string }> = {
@@ -50,7 +52,7 @@ export function Notificaciones() {
   const [filtro, setFiltro] = useState<TipoNotificacion | null>(null);
   const [abierta, setAbierta] = useState<number | null>(null);
 
-  if (datos.isPending) return <Mensaje>Cargando…</Mensaje>;
+  if (datos.isPending) return <Cargando />;
   if (datos.isError) return <Mensaje tipo="error">{datos.error.message}</Mensaje>;
   const { no_leidas, lista } = datos.data;
   const visibles = filtro ? lista.filter((n) => n.tipo === filtro) : lista;
@@ -87,7 +89,7 @@ export function Notificaciones() {
               type="button"
               aria-pressed={filtro === t}
               onClick={() => setFiltro(t)}
-              className={`rounded-full border px-3 py-1 text-sm ${filtro === t ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white hover:bg-stone-100'}`}
+              className={`rounded-full border px-3 py-1 text-sm ${filtro === t ? 'border-boton bg-boton font-semibold text-boton-texto' : 'border-stone-300 bg-white hover:bg-stone-100'}`}
             >
               {t ? `${estilo[t].icono} ${TIPOS_NOTIFICACION[t]}` : 'Todas'}
               <span className="ml-1 opacity-60">{t ? lista.filter((n) => n.tipo === t).length : lista.length}</span>
@@ -98,9 +100,9 @@ export function Notificaciones() {
 
       {/* RF-07.1 Lista de avisos */}
       {visibles.length === 0 ? (
-        <Mensaje>No tienes avisos{filtro ? ' de este tipo' : ''}.</Mensaje>
+        <Vacio emoji="🔔">{filtro ? 'No tienes avisos de este tipo.' : 'Estás al día. Ni una campanita pendiente.'}</Vacio>
       ) : (
-        <ul className="divide-y divide-stone-100 overflow-hidden rounded-lg border border-stone-200 bg-white">
+        <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white">
           {visibles.map((n) => {
             const ir = destino(n);
             const expandida = abierta === n.notificacion_id;
@@ -126,7 +128,7 @@ export function Notificaciones() {
                       {TIPOS_NOTIFICACION[n.tipo]} · {dia(n.fecha_envio)}
                     </span>
                     {ir && (
-                      <Link to={ir.a} className="rounded-md bg-stone-900 px-3 py-1.5 font-medium text-white hover:bg-stone-700">
+                      <Link to={ir.a} className="rounded-xl bg-boton px-3 py-1.5 font-semibold text-boton-texto hover:bg-stone-700">
                         {ir.texto}
                       </Link>
                     )}

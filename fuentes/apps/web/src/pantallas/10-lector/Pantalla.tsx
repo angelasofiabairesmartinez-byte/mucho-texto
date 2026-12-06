@@ -4,6 +4,7 @@
 // RF-10.7 Panel de notas (escritorio) · RF-10.8 Restricción
 // Datos reales: /api/mi-cuenta/biblioteca-digital/:recursoId (lectura, páginas, progreso y notas).
 // El texto lo sube el administrador en la pantalla 20.
+import { ArrowLeft, Bookmark, ChevronLeft, ChevronRight, List, Moon, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { Lectura } from '@muchotexto/shared';
@@ -127,13 +128,13 @@ function LectorAbierto({ lectura }: { lectura: Lectura }) {
   }
 
   const noche = ajustes.noche;
-  const boton = `rounded-md px-2.5 py-1.5 text-sm ${noche ? 'hover:bg-stone-700' : 'hover:bg-stone-100'}`;
+  const boton = `rounded-xl px-2.5 py-1.5 text-sm ${noche ? 'hover:bg-[#2a211b]' : 'hover:bg-[#f3e7d5]'}`;
 
   return (
-    <div className={`-mx-4 -mt-4 flex min-h-[calc(100dvh-6rem)] flex-col md:-m-8 md:min-h-dvh ${noche ? 'bg-stone-900 text-stone-200' : 'bg-[#fbf8f1] text-stone-900'}`}>
+    <div className={`-mx-4 -mt-4 flex min-h-[calc(100dvh-6rem)] flex-col md:-m-8 md:min-h-dvh ${noche ? 'bg-[#17120f] text-[#f1e6d6]' : 'bg-[#fbf8f1] text-[#1a1d24]'}`}>
       {/* Barra superior */}
-      <header className={`sticky top-0 z-10 flex items-center gap-1 border-b px-3 py-2 ${noche ? 'border-stone-700 bg-stone-900' : 'border-stone-200 bg-[#fbf8f1]'}`}>
-        <Link to="/mi-biblioteca" aria-label="Volver a mis libros" className={boton}>←</Link>
+      <header className={`sticky top-0 z-10 flex items-center gap-1 border-b px-3 py-2 ${noche ? 'border-[#3d3129] bg-[#17120f]' : 'border-[#eadbc6] bg-[#fbf8f1]'}`}>
+        <Link to="/mi-biblioteca" aria-label="Volver a mis libros" className={boton}><ArrowLeft size={17} /></Link>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{lectura.titulo}</p>
           {capitulo && <p className="truncate text-xs opacity-70">Capítulo {capitulo.numero} · {capitulo.titulo}</p>}
@@ -141,11 +142,11 @@ function LectorAbierto({ lectura }: { lectura: Lectura }) {
         {/* RF-10.4 Ajustes de lectura */}
         <button type="button" className={boton} aria-label="Letra más pequeña" disabled={ajustes.tamano === 0} onClick={() => ajustes.cambiarTamano(-1)}>A−</button>
         <button type="button" className={boton} aria-label="Letra más grande" disabled={ajustes.tamano === 2} onClick={() => ajustes.cambiarTamano(1)}>A+</button>
-        <button type="button" className={boton} aria-pressed={noche} aria-label="Modo noche" onClick={ajustes.alternarNoche}>{noche ? '☀' : '☾'}</button>
+        <button type="button" className={boton} aria-pressed={noche} aria-label="Modo noche" onClick={ajustes.alternarNoche}>{noche ? <Sun size={17} /> : <Moon size={17} />}</button>
         <button type="button" className={boton} aria-pressed={!!marcador} aria-label={marcador ? 'Quitar marcador' : 'Poner marcador'} onClick={alternarMarcador}>
-          <span className={marcador ? 'text-amber-500' : ''}>{marcador ? '★' : '☆'}</span>
+          <Bookmark size={17} className={marcador ? 'fill-[#c9963a] text-[#c9963a]' : ''} />
         </button>
-        <button type="button" className={`${boton} lg:hidden`} aria-expanded={panel} aria-label="Capítulos y notas" onClick={() => setPanel((v) => !v)}>☰</button>
+        <button type="button" className={`${boton} lg:hidden`} aria-expanded={panel} aria-label="Capítulos y notas" onClick={() => setPanel((v) => !v)}><List size={17} /></button>
       </header>
 
       <div className="flex flex-1">
@@ -163,12 +164,12 @@ function LectorAbierto({ lectura }: { lectura: Lectura }) {
           }}
         >
           {texto === undefined ? (
-            <p className="text-center text-sm opacity-60">{paginas.isError ? 'No se pudo cargar la página.' : 'Cargando página…'}</p>
+            <p className="text-center text-sm opacity-60">{paginas.isError ? 'No se pudo cargar la página.' : 'Pasando la página con cuidado…'}</p>
           ) : (
             <Pagina texto={texto} notas={notasPagina} tamano={ajustes.tamano} noche={noche} alSeleccionar={setSeleccion} />
           )}
           {seleccion && <MenuSeleccion seleccion={seleccion} noche={noche} alSubrayar={subrayar} alAnotar={anotar} alCopiar={copiar} alCerrar={limpiarSeleccion} />}
-          {copiado && <p role="status" className="fixed bottom-24 left-1/2 -translate-x-1/2 rounded-md bg-stone-800 px-3 py-1.5 text-sm text-white">Texto copiado</p>}
+          {copiado && <p role="status" className="fixed bottom-24 left-1/2 -translate-x-1/2 rounded-xl bg-[#2a211b] px-3 py-1.5 text-sm text-[#f1e6d6]">Texto copiado</p>}
         </main>
 
         {/* RF-10.3 Capítulos · RF-10.7 Panel de notas (en móvil se abre con ☰) */}
@@ -184,9 +185,9 @@ function LectorAbierto({ lectura }: { lectura: Lectura }) {
       </div>
 
       {/* Barra de páginas y progreso */}
-      <footer className={`sticky bottom-12 border-t py-3 pl-4 pr-20 md:bottom-0 ${noche ? 'border-stone-700 bg-stone-900' : 'border-stone-200 bg-[#fbf8f1]'}`}>
+      <footer className={`sticky bottom-0 border-t py-3 pl-4 pr-20 md:bottom-0 ${noche ? 'border-[#3d3129] bg-[#17120f]' : 'border-[#eadbc6] bg-[#fbf8f1]'}`}>
         <div className="flex items-center gap-3">
-          <button type="button" className={boton} aria-label="Página anterior" disabled={pagina <= 1} onClick={() => ir(pagina - 1)}>‹</button>
+          <button type="button" className={boton} aria-label="Página anterior" disabled={pagina <= 1} onClick={() => ir(pagina - 1)}><ChevronLeft size={18} /></button>
           <input
             type="range"
             min={1}
@@ -194,9 +195,9 @@ function LectorAbierto({ lectura }: { lectura: Lectura }) {
             value={pagina}
             onChange={(e) => ir(Number(e.target.value))}
             aria-label="Ir a la página"
-            className="flex-1 accent-amber-600"
+            className="flex-1 accent-[#c9963a]"
           />
-          <button type="button" className={boton} aria-label="Página siguiente" disabled={pagina >= total} onClick={() => ir(pagina + 1)}>›</button>
+          <button type="button" className={boton} aria-label="Página siguiente" disabled={pagina >= total} onClick={() => ir(pagina + 1)}><ChevronRight size={18} /></button>
         </div>
         <p className="mt-1 flex justify-between text-xs opacity-70">
           <span>Página {pagina} de {total}</span>

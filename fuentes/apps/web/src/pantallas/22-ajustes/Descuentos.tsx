@@ -44,7 +44,7 @@ export function Descuentos({ filas, original, tiposCliente, categorias, cambiar 
         <input type="checkbox" checked={verInactivos} onChange={(e) => setVerInactivos(e.target.checked)} />
         Mostrar también los inactivos ({inactivos})
       </label>
-      <ul className="divide-y divide-stone-100 rounded-md border border-stone-200">
+      <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200">
         {visibles.map((f) => {
           const marca = marcaDe(f, original);
           const e = marca ? erroresDe(FilaDescuento, f) : {};

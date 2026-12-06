@@ -29,7 +29,7 @@ function resaltar(parrafo: string, notas: NotaLectura[], noche: boolean): ReactN
       <mark
         key={clave++}
         title={nota.nota ?? undefined}
-        className={`rounded-sm px-0.5 ${noche ? 'text-stone-900' : ''} ${nota.tipo === 'N' ? 'underline decoration-sky-600 decoration-2' : ''}`}
+        className={`rounded-sm px-0.5 ${noche ? 'text-[#1a1d24]' : ''} ${nota.tipo === 'N' ? 'underline decoration-sky-600 decoration-2' : ''}`}
         style={{ backgroundColor: nota.color ?? '#FDE68A' }}
       >
         {fragmento}

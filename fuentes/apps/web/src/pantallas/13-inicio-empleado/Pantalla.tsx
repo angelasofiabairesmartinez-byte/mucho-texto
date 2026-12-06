@@ -8,6 +8,7 @@ import { useSesion } from '../../auth/sesion';
 import { menu } from '../../layout/menu';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { fecha } from '../../ui/formato';
 
@@ -42,7 +43,7 @@ export function InicioEmpleado() {
   // RF-13.2 Accesos rápidos: pantallas del mostrador y la administración que el rol puede abrir
   const accesos = menu.filter((m) => (m.grupo === 'Empleado' || m.grupo === 'Administración') && m.ruta !== '/empleado' && puedeAbrir(m.ruta, sesion.rol));
 
-  if (inicio.isPending) return <Mensaje>Cargando…</Mensaje>;
+  if (inicio.isPending) return <Cargando />;
   if (inicio.isError) return <Mensaje tipo="error">{inicio.error.message}</Mensaje>;
   const { empleado, pendientes, por_atender } = inicio.data;
 
@@ -81,7 +82,7 @@ export function InicioEmpleado() {
               <Link
                 key={p.clave}
                 to={p.ruta}
-                className="rounded-lg border border-stone-200 bg-white p-4 hover:border-stone-400"
+                className="rounded-2xl border border-stone-200 bg-white p-4 hover:border-stone-400"
               >
                 <p className={`text-2xl font-semibold ${p.urgente ? 'text-red-700' : ''}`}>{p.cantidad}</p>
                 <p className="text-sm text-stone-600">{p.texto}</p>
@@ -97,7 +98,7 @@ export function InicioEmpleado() {
           {misCasos.length === 0 ? (
             <p className="text-sm text-stone-500">Nada por atender.</p>
           ) : (
-            <ul className="divide-y divide-stone-100 rounded-md border border-stone-200">
+            <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200">
               {misCasos.map((c) => (
                 <li key={c.id}>
                   <Link to={c.ruta} className="flex items-start justify-between gap-3 px-3 py-2 hover:bg-stone-50">
@@ -126,7 +127,7 @@ export function InicioEmpleado() {
                 <Link
                   key={m.ruta}
                   to={m.ruta}
-                  className="flex min-h-16 flex-col justify-between rounded-md border border-stone-200 px-3 py-2 text-sm hover:border-stone-400 hover:bg-stone-50"
+                  className="flex min-h-16 flex-col justify-between rounded-xl border border-stone-200 px-3 py-2 text-sm hover:border-stone-400 hover:bg-stone-50"
                 >
                   <span className="text-xs text-stone-400">{m.numero}</span>
                   <span className="font-medium">{m.etiqueta}</span>

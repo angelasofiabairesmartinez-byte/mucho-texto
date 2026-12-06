@@ -7,6 +7,7 @@ import { PagarMulta, type ClienteCaja, type MultaPendiente, type OpcionesCaja, t
 import { useMultasCliente, usePagarMulta } from '../../api/caja';
 import { Boton } from '../../ui/Boton';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { dinero, fecha } from '../../ui/formato';
 import { ElegirCliente } from './ElegirCliente';
@@ -60,13 +61,13 @@ export function Multas({ opciones, codigoInicial }: { opciones: OpcionesCaja; co
       {cliente && (
         <Tarjeta titulo="2. Multas pendientes">
           {multas.isPending ? (
-            <Mensaje>Cargando…</Mensaje>
+            <Cargando />
           ) : multas.isError ? (
             <Mensaje tipo="error">{multas.error.message}</Mensaje>
           ) : multas.data.length === 0 ? (
             <Mensaje tipo="exito">{cliente.nombre} no tiene multas pendientes.</Mensaje>
           ) : (
-            <ul className="divide-y divide-stone-100 rounded-md border border-stone-200">
+            <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200">
               {multas.data.map((m) => (
                 <li key={m.multa_id}>
                   <label className={`flex cursor-pointer items-start gap-3 px-3 py-2 hover:bg-stone-50 ${elegida?.multa_id === m.multa_id ? 'bg-stone-50' : ''}`}>
@@ -111,7 +112,7 @@ export function Multas({ opciones, codigoInicial }: { opciones: OpcionesCaja; co
                   min="0"
                   step="0.01"
                   inputMode="decimal"
-                  className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
                   aria-invalid={!!errors.monto}
                   {...form.register('monto', { valueAsNumber: true })}
                 />
@@ -120,7 +121,7 @@ export function Multas({ opciones, codigoInicial }: { opciones: OpcionesCaja; co
               <label className="block space-y-1">
                 <span className="text-sm font-medium">Forma de pago</span>
                 <select
-                  className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
                   {...form.register('formaPagoId', { valueAsNumber: true })}
                 >
                   {opciones.formas_pago.map((f) => (

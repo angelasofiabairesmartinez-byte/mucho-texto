@@ -79,7 +79,7 @@ export function Devolucion() {
             {lista.fields.length === 0 ? (
               <p className="text-sm text-stone-500">Escanea cada libro que te entregan.</p>
             ) : (
-              <ul className="divide-y divide-stone-100 rounded-md border border-stone-200">
+              <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200">
                 {lista.fields.map((f, i) => {
                   const e = detalles[f.ejemplar_id];
                   const atraso = e?.prestamo ? diasDeAtraso(e.prestamo.fecha_vencimiento) : 0;
@@ -103,7 +103,7 @@ export function Devolucion() {
                         <select
                           {...form.register(`ejemplares.${i}.condicion_entrega`)}
                           aria-label={`Estado en que se entrega ${e?.titulo ?? f.ejemplar_id}`}
-                          className="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm"
+                          className="rounded-xl border border-stone-300 bg-white px-2 py-1.5 text-sm"
                         >
                           {CONDICIONES_ENTREGA.map((c) => <option key={c}>{c}</option>)}
                         </select>

@@ -10,7 +10,7 @@ import { Campo } from '../../ui/Campo';
 import { Mensaje } from '../../ui/Mensaje';
 import { Tarjeta } from '../../ui/Tarjeta';
 
-const selector = 'w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm';
+const selector = 'w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm';
 const vacioAUndefined = { setValueAs: (v: string) => v?.trim() || undefined };
 
 type Props = {

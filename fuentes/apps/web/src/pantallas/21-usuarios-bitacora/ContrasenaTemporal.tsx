@@ -14,7 +14,7 @@ export function ContrasenaTemporal({ usuario, correo, contrasena }: { usuario: s
   }
 
   return (
-    <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+    <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
       <p className="font-medium">Contraseña temporal de "{usuario}"</p>
       <div className="flex flex-wrap items-center gap-2">
         <code className="rounded bg-white px-3 py-1.5 font-mono text-base tracking-wider text-stone-900 select-all">{contrasena}</code>

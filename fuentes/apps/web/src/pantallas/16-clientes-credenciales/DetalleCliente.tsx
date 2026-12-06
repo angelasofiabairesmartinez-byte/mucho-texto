@@ -7,6 +7,7 @@ import { useCambiarCredencial, useClienteDetalle, useEliminarCliente, useHistori
 import { Boton } from '../../ui/Boton';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { dinero, fecha } from '../../ui/formato';
 import { FormularioCliente } from './FormularioCliente';
@@ -29,7 +30,7 @@ export function DetalleCliente({ id, alEliminar }: Props) {
   const [confirmar, setConfirmar] = useState(false);
   const [exito, setExito] = useState<string | null>(null);
 
-  if (cliente.isPending) return <Mensaje>Cargando cliente…</Mensaje>;
+  if (cliente.isPending) return <Cargando tipo="cliente" />;
   if (cliente.isError) return <Mensaje tipo="error">{cliente.error.message}</Mensaje>;
   const c = cliente.data;
 
@@ -71,7 +72,7 @@ export function DetalleCliente({ id, alEliminar }: Props) {
             </div>
           </dl>
 
-          <div role="tablist" aria-label="Información del cliente" className="inline-flex rounded-md border border-stone-300 bg-white p-1">
+          <div role="tablist" aria-label="Información del cliente" className="inline-flex rounded-xl border border-stone-300 bg-white p-1">
             {pestanas.map((p) => (
               <button
                 key={p.id}
@@ -79,7 +80,7 @@ export function DetalleCliente({ id, alEliminar }: Props) {
                 role="tab"
                 aria-selected={activa === p.id}
                 onClick={() => setActiva(p.id)}
-                className={`rounded px-4 py-1.5 text-sm ${activa === p.id ? 'bg-stone-900 text-white' : 'text-stone-700'}`}
+                className={`rounded px-4 py-1.5 text-sm ${activa === p.id ? 'bg-boton text-boton-texto' : 'text-stone-700'}`}
               >
                 {p.texto}
               </button>
@@ -104,10 +105,10 @@ export function DetalleCliente({ id, alEliminar }: Props) {
               ¿Eliminar a <strong>{c.nombre_completo}</strong>? Ya no podrá prestar ni entrar a la app. Su historial se conserva.
             </p>
             <div className="flex gap-2">
-              <Boton type="button" className="bg-red-700 hover:bg-red-800" disabled={eliminar.isPending} onClick={() => eliminar.mutate(c.cliente_id, { onSuccess: alEliminar })}>
+              <Boton type="button" variante="confirmarPeligro" disabled={eliminar.isPending} onClick={() => eliminar.mutate(c.cliente_id, { onSuccess: alEliminar })}>
                 {eliminar.isPending ? 'Eliminando…' : 'Sí, eliminar'}
               </Boton>
-              <button type="button" className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm" onClick={() => setConfirmar(false)}>
+              <button type="button" className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm" onClick={() => setConfirmar(false)}>
                 No, volver
               </button>
             </div>
@@ -128,7 +129,7 @@ function Datos({ c }: { c: ClienteDetalle }) {
     ['Usuario', c.nombre_usuario],
   ];
   return (
-    <dl className="divide-y divide-stone-100 rounded-md border border-stone-200 text-sm">
+    <dl className="divide-y divide-stone-100 rounded-xl border border-stone-200 text-sm">
       {filas.map(([k, v]) => (
         <div key={k} className="flex justify-between gap-3 px-3 py-2">
           <dt className="text-stone-500">{k}</dt>
@@ -154,9 +155,9 @@ function Credencial({ c }: { c: ClienteDetalle }) {
   return (
     <div className="space-y-3">
       {/* Igual que el carnet de la pantalla 08: el QR lleva MT-CRED-{credencial_id} */}
-      <section className="rounded-lg bg-stone-900 p-4 text-center text-white">
+      <section className="rounded-lg bg-boton p-4 text-center text-boton-texto">
         <p className="text-xs uppercase tracking-wide text-stone-300">Credencial digital</p>
-        <div className="mx-auto my-3 w-fit rounded-md bg-white p-3">
+        <div className="mx-auto my-3 w-fit rounded-xl bg-white p-3">
           <QRCodeSVG value={qrCredencial(cred.credencial_id)} size={140} level="M" title={`Credencial N.º ${cred.credencial_id}`} />
         </div>
         <p className="text-lg font-semibold">N.º {String(cred.credencial_id).padStart(6, '0')}</p>
@@ -173,7 +174,7 @@ function Credencial({ c }: { c: ClienteDetalle }) {
             type="button"
             disabled={!a.puede || cambiar.isPending}
             onClick={() => cambiar.mutate({ accion: a.accion })}
-            className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm disabled:opacity-40"
+            className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm disabled:opacity-40"
           >
             {a.texto}
           </button>
@@ -201,12 +202,12 @@ const tonoSituacion: Record<MovimientoCliente['situacion'], 'neutro' | 'info' | 
 // RF-16.6 · Filas de fn_historial_cliente
 function Historial({ id }: { id: number }) {
   const historial = useHistorialCliente(id);
-  if (historial.isPending) return <p className="text-sm text-stone-500">Cargando…</p>;
+  if (historial.isPending) return <Cargando tipo="cliente" />;
   if (historial.isError) return <Mensaje tipo="error">{historial.error.message}</Mensaje>;
   if (historial.data.length === 0) return <p className="text-sm text-stone-500">Todavía no tiene compras ni préstamos.</p>;
 
   return (
-    <ul className="divide-y divide-stone-100 rounded-md border border-stone-200">
+    <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200">
       {historial.data.map((m) => (
         <li key={`${m.tipo_movimiento}-${m.numero_documento}-${m.libro_id}`} className="flex items-start justify-between gap-3 px-3 py-2">
           <div className="min-w-0">

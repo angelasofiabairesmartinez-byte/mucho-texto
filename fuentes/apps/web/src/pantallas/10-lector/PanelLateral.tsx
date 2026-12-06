@@ -17,7 +17,7 @@ type Props = {
 export function PanelLateral({ lectura, paginaActual, abierto, noche, alIr, alBorrar, alCerrar }: Props) {
   const actual = [...lectura.capitulos].reverse().find((c) => c.posicion_inicio <= paginaActual);
   const notas = [...lectura.notas].sort((a, b) => a.posicion - b.posicion);
-  const borde = noche ? 'border-stone-700 bg-stone-900' : 'border-stone-200 bg-white';
+  const borde = noche ? 'border-[#3d3129] bg-[#17120f]' : 'border-[#eadbc6] bg-[#fffdf8] text-[#1a1d24]';
 
   return (
     <>
@@ -47,7 +47,7 @@ export function PanelLateral({ lectura, paginaActual, abierto, noche, alIr, alBo
         ) : (
           <ul className="space-y-2">
             {notas.map((n) => (
-              <li key={n.nota_id} className="rounded-md border-l-4 py-1 pl-2" style={{ borderColor: n.color ?? '#D6D3D1' }}>
+              <li key={n.nota_id} className="rounded-xl border-l-4 py-1 pl-2" style={{ borderColor: n.color ?? '#D6D3D1' }}>
                 <button type="button" className="block w-full text-left" onClick={() => alIr(n.posicion)}>
                   {n.texto_seleccionado && <span className="line-clamp-2 italic">«{n.texto_seleccionado}»</span>}
                   {n.nota && <span className="block">{n.nota}</span>}

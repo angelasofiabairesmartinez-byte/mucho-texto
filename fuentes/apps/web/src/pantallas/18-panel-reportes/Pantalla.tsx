@@ -11,7 +11,7 @@ import { UnidadesSucursal } from './UnidadesSucursal';
 import { Tarjeta } from '../../ui/Tarjeta';
 
 const filtroInicial: FiltroPanel = { desde: '2026-07', hasta: '2026-12', canal: 'TODOS' };
-const campo = 'rounded-md border border-stone-300 bg-white px-2 py-2 text-sm';
+const campo = 'rounded-xl border border-stone-300 bg-white px-2 py-2 text-sm';
 
 export function PanelReportes() {
   const [filtro, setFiltro] = useState(filtroInicial);
@@ -26,7 +26,7 @@ export function PanelReportes() {
       <header className="flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-xl font-semibold">Panel de reportes</h1>
         {/* RF-18.6 */}
-        <Link to="/empleado" className="rounded-md bg-stone-900 px-4 py-2 text-sm text-white">
+        <Link to="/empleado" className="rounded-xl bg-boton px-4 py-2.5 text-sm font-semibold text-boton-texto">
           Ir al mostrador
         </Link>
       </header>

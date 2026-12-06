@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { LibroRanking, OrdenRanking } from '@muchotexto/shared';
 import { useRankingLibros } from '../../api/panelReportes';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 
 const ordenes: { id: OrdenRanking; texto: string }[] = [
@@ -13,7 +14,7 @@ const ordenes: { id: OrdenRanking; texto: string }[] = [
 ];
 const posicion = (l: LibroRanking, o: OrdenRanking) =>
   ({ general: l.ranking_general, prestamos: l.ranking_prestamos, ventas: l.ranking_ventas, calificacion: l.ranking_calificacion })[o];
-const selector = 'rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm';
+const selector = 'rounded-xl border border-stone-300 bg-white px-2 py-1.5 text-sm';
 
 export function RankingLibros() {
   const [orden, setOrden] = useState<OrdenRanking>('general');
@@ -38,7 +39,7 @@ export function RankingLibros() {
         </div>
       }
     >
-      {q.isPending && <p className="text-sm text-stone-500">Cargando…</p>}
+      {q.isPending && <Cargando tipo="indicadores" />}
       {q.isError && <Mensaje tipo="error">{q.error.message}</Mensaje>}
       {!!lista.length && (
         <div className="overflow-x-auto">

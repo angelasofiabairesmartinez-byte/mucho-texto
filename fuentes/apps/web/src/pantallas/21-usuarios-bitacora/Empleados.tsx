@@ -9,11 +9,12 @@ import { Boton } from '../../ui/Boton';
 import { Campo } from '../../ui/Campo';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
+import { Cargando } from '../../ui/Cargando';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { fecha } from '../../ui/formato';
 
 const sinFiltros: FiltrosEmpleados = { texto: '', cargo_id: null };
-const selector = 'w-full rounded-md border border-stone-300 bg-white px-2 py-2 text-sm';
+const selector = 'w-full rounded-xl border border-stone-300 bg-white px-2 py-2 text-sm';
 const vacioAUndefined = { setValueAs: (v: string) => v?.trim() || undefined };
 
 type Props = {
@@ -40,7 +41,7 @@ export function Empleados({ opciones, verCuenta, crearCuenta }: Props) {
               value={filtros.texto}
               onChange={(e) => setFiltros((f) => ({ ...f, texto: e.target.value }))}
               placeholder="Nombre, código, correo o usuario"
-              className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
             />
             <select aria-label="Cargo" className={selector} value={filtros.cargo_id ?? ''} onChange={(e) => setFiltros((f) => ({ ...f, cargo_id: Number(e.target.value) || null }))}>
               <option value="">Todos los cargos</option>
@@ -50,11 +51,11 @@ export function Empleados({ opciones, verCuenta, crearCuenta }: Props) {
         </Tarjeta>
 
         <Tarjeta titulo={lista.data ? `${lista.data.length} ${lista.data.length === 1 ? 'empleado' : 'empleados'}${sinCuenta ? ` · ${sinCuenta} sin cuenta` : ''}` : 'Empleados'}>
-          {lista.isPending && <p className="text-sm text-stone-500">Cargando…</p>}
+          {lista.isPending && <Cargando />}
           {lista.isError && <Mensaje tipo="error">{lista.error.message}</Mensaje>}
           {lista.data?.length === 0 && <p className="text-sm text-stone-500">Ningún empleado coincide con la búsqueda.</p>}
           {!!lista.data?.length && (
-            <ul className="max-h-[32rem] divide-y divide-stone-100 overflow-y-auto rounded-md border border-stone-200">
+            <ul className="max-h-[32rem] divide-y divide-stone-100 overflow-y-auto rounded-xl border border-stone-200">
               {lista.data.map((e) => (
                 <li key={e.empleado_id} className="flex items-center justify-between gap-3 px-3 py-2">
                   <div className="min-w-0">
@@ -68,7 +69,7 @@ export function Empleados({ opciones, verCuenta, crearCuenta }: Props) {
                         <Etiqueta tono={e.estado_cuenta ? 'info' : 'aviso'}>{e.estado_cuenta ? e.rol : 'Cuenta inactiva'}</Etiqueta>
                       </>
                     ) : (
-                      <button type="button" className="rounded-md border border-stone-300 px-3 py-1 text-sm hover:bg-stone-50" onClick={() => crearCuenta(e.empleado_id)}>
+                      <button type="button" className="rounded-xl border border-stone-300 px-3 py-1 text-sm hover:bg-stone-50" onClick={() => crearCuenta(e.empleado_id)}>
                         Crear cuenta
                       </button>
                     )}

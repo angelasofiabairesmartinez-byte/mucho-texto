@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { ZodType } from 'zod';
 import { Etiqueta } from '../../ui/Etiqueta';
 
-export const entrada = 'w-full rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm aria-[invalid=true]:border-red-500';
+export const entrada = 'w-full rounded-xl border border-stone-300 bg-white px-2 py-1.5 text-sm aria-[invalid=true]:border-red-500';
 
 // Cómo está una fila del borrador comparada con lo guardado
 export type Marca = 'nueva' | 'cambiada' | null;
