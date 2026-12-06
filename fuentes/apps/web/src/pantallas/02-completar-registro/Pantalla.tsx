@@ -6,6 +6,7 @@ import { Campo } from '../../ui/Campo';
 import { Boton } from '../../ui/Boton';
 import { Mensaje } from '../../ui/Mensaje';
 import { useSesion } from '../../auth/sesion';
+import { FondoEntrada } from '../../ui/FondoEntrada';
 
 export function PantallaRegistroGoogle() {
   const navigate = useNavigate();
@@ -56,19 +57,19 @@ export function PantallaRegistroGoogle() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-stone-50 p-4">
-      <section className="w-full max-w-md space-y-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
-        <header className="space-y-2 text-center">
-          <h1 className="text-2xl font-semibold">Completa tu registro</h1>
-          <p className="text-sm text-stone-600">
-            Tu cuenta de Google está autenticada. Necesitamos estos datos
-            para crear tu perfil de cliente.
-          </p>
-          <p className="text-sm font-medium text-stone-700">
-            {sesion.nombre}
-          </p>
-        </header>
+    <FondoEntrada>
+      <header className="flex flex-col items-center text-center">
+        <span className="grid h-20 w-20 place-items-center overflow-hidden rounded-full border border-borde bg-stone-100">
+          <img src="/avatar.png" alt="" className="w-16" />
+        </span>
+        <h1 className="mt-4 text-[27px]">¡Ya casi eres de la casa!</h1>
+        <p className="mt-1 text-sm text-sub">Tu cuenta de Google ya está lista. Solo faltan dos datos para crear tu perfil de cliente.</p>
+        {sesion.nombre && (
+          <p className="mt-3 rounded-full border border-borde bg-stone-50 px-3 py-1 text-xs font-semibold text-stone-700">{sesion.nombre}</p>
+        )}
+      </header>
 
+      <div className="mt-6 space-y-4">
         {error && <Mensaje tipo="error">{error}</Mensaje>}
 
         <form onSubmit={completarRegistro} className="space-y-4">
@@ -94,11 +95,11 @@ export function PantallaRegistroGoogle() {
             onChange={(e) => setTelefono(e.target.value)}
           />
 
-          <Boton type="submit" disabled={cargando} className="w-full">
-            {cargando ? 'Registrando...' : 'Completar registro'}
+          <Boton type="submit" disabled={cargando} className="h-12 w-full">
+            {cargando ? 'Registrando…' : 'Completar registro'}
           </Boton>
         </form>
-      </section>
-    </main>
+      </div>
+    </FondoEntrada>
   );
 }

@@ -1,6 +1,259 @@
 @import "tailwindcss";
+@import "@fontsource/lora/400.css";
+@import "@fontsource/lora/500.css";
+@import "@fontsource/lora/600.css";
+@import "@fontsource/lora/700.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
 
-/* Estilo base sencillo. El diseño final se decide en equipo (2-3 dic). */
-body {
-  @apply bg-stone-50 text-stone-900;
+/* ============================================================
+   Diseño de Mucho Texto: modo claro y modo oscuro.
+   Los colores viven en variables; el tema se cambia con
+   data-tema="oscuro" en <html> (ver ui/tema.ts).
+   La paleta "stone", "red", "green", "amber" y "sky" de Tailwind
+   apunta a estas variables, así todas las pantallas cambian solas.
+   ============================================================ */
+:root {
+  --cafe: #7a5539;
+  --dorado: #c9963a;
+  --leche: #a47551;
+  --medio: #8b6a4f;
+  --fondo: #faf3e8;
+  --tarjeta: #ffffff;
+  --campo: #ffffff;
+  --borde: #eadbc6;
+  --borde-fuerte: #dcc6a9;
+  --texto: #1a1d24;
+  --texto-2: #3a3f4a;
+  --sub: #6b7180;
+  --icono: #9aa0ab;
+  --boton: #7a5539;
+  --boton-hover: #664630;
+  --boton-texto: #ffffff;
+  --titulo: #7a5539;
+  --etiqueta: #7a5539;
+  --suave: #faf3e8;
+  --suave-2: #f3e7d5;
+  --ok: #4e7a45;
+  --ok-fondo: #e6efe0;
+  --ok-borde: #c5d9ba;
+  --mal: #b04a3a;
+  --mal-fuerte: #933a2c;
+  --mal-fondo: #f8e2dc;
+  --mal-borde: #ecc2b8;
+  --aviso: #9a6b12;
+  --aviso-fondo: #fbefd6;
+  --aviso-borde: #efd8a6;
+  --info: #3e5f86;
+  --info-fondo: #e3eaf3;
+  --sombra: 0 1px 2px rgb(122 85 57 / 0.06), 0 8px 24px rgb(122 85 57 / 0.07);
+  color-scheme: light;
+}
+
+html[data-tema='oscuro'] {
+  --cafe: #c49a6c;
+  --dorado: #d9a94e;
+  --leche: #e3cfb4;
+  --medio: #e3cfb4;
+  --fondo: #17120f;
+  --tarjeta: #211a15;
+  --campo: #2a211b;
+  --borde: #3d3129;
+  --borde-fuerte: #4d3e33;
+  --texto: #f1e6d6;
+  --texto-2: #e3cfb4;
+  --sub: #a89a8c;
+  --icono: #a89a8c;
+  --boton: #c49a6c;
+  --boton-hover: #d4ad82;
+  --boton-texto: #1d1611;
+  --titulo: #f1e6d6;
+  --etiqueta: #e3cfb4;
+  --suave: #2a211b;
+  --suave-2: #2f251e;
+  --ok: #9cc48f;
+  --ok-fondo: #24301f;
+  --ok-borde: #3a4c32;
+  --mal: #e89a8b;
+  --mal-fuerte: #f0b0a3;
+  --mal-fondo: #3a221d;
+  --mal-borde: #5a342c;
+  --aviso: #e6c171;
+  --aviso-fondo: #3a2e17;
+  --aviso-borde: #5a4722;
+  --info: #9db8da;
+  --info-fondo: #1f2a38;
+  --sombra: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px rgb(0 0 0 / 0.35);
+  color-scheme: dark;
+}
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Lora', ui-serif, Georgia, serif;
+
+  --color-white: var(--tarjeta);
+  --color-stone-50: var(--suave);
+  --color-stone-100: var(--suave-2);
+  --color-stone-200: var(--borde);
+  --color-stone-300: var(--borde-fuerte);
+  --color-stone-400: var(--icono);
+  --color-stone-500: var(--sub);
+  --color-stone-600: var(--sub);
+  --color-stone-700: var(--texto-2);
+  --color-stone-800: var(--boton-hover);
+  --color-stone-900: var(--boton);
+
+  --color-red-50: var(--mal-fondo);
+  --color-red-100: var(--mal-fondo);
+  --color-red-200: var(--mal-borde);
+  --color-red-500: var(--mal);
+  --color-red-600: var(--mal);
+  --color-red-700: var(--mal);
+  --color-red-800: var(--mal-fuerte);
+
+  --color-green-50: var(--ok-fondo);
+  --color-green-100: var(--ok-fondo);
+  --color-green-200: var(--ok-borde);
+  --color-green-700: var(--ok);
+  --color-green-800: var(--ok);
+
+  --color-amber-50: var(--aviso-fondo);
+  --color-amber-100: var(--aviso-fondo);
+  --color-amber-200: var(--aviso-borde);
+  --color-amber-300: var(--dorado);
+  --color-amber-400: var(--dorado);
+  --color-amber-500: var(--dorado);
+  --color-amber-600: var(--dorado);
+  --color-amber-700: var(--aviso);
+  --color-amber-800: var(--aviso);
+  --color-amber-900: var(--aviso);
+
+  --color-sky-100: var(--info-fondo);
+  --color-sky-500: var(--info);
+  --color-sky-600: var(--info);
+  --color-sky-800: var(--info);
+
+  --color-cafe: var(--cafe);
+  --color-dorado: var(--dorado);
+  --color-fondo: var(--fondo);
+  --color-tarjeta: var(--tarjeta);
+  --color-campo: var(--campo);
+  --color-borde: var(--borde);
+  --color-texto: var(--texto);
+  --color-sub: var(--sub);
+  --color-icono: var(--icono);
+  --color-boton: var(--boton);
+  --color-boton-texto: var(--boton-texto);
+  --color-titulo: var(--titulo);
+  --color-etiqueta: var(--etiqueta);
+
+  --shadow-suave: var(--sombra);
+}
+
+@layer base {
+  body {
+    background: var(--fondo);
+    color: var(--texto);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.2s, color 0.2s;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-serif);
+    color: var(--titulo);
+    letter-spacing: -0.01em;
+  }
+  h1 {
+    font-weight: 600;
+  }
+  input,
+  select,
+  textarea {
+    background-color: var(--campo);
+    color: var(--texto);
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--icono);
+  }
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+    border-color: var(--cafe);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--cafe) 20%, transparent);
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--dorado) 35%, transparent);
+  }
+}
+
+/* Clases que en la paleta original eran "texto", no "botón" */
+.text-stone-900,
+.text-stone-800 {
+  color: var(--texto);
+}
+.text-stone-300 {
+  color: var(--icono);
+}
+.divide-stone-100 > :not(:last-child) {
+  border-color: var(--borde);
+}
+.border-stone-100 {
+  border-color: var(--borde);
+}
+
+/* Títulos de cada pantalla */
+main h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+@media (max-width: 767px) {
+  main h1 {
+    font-size: 1.45rem;
+  }
+}
+
+/* Tarjetas: las secciones con borde y fondo blanco se ven como tarjetas */
+section.rounded-lg.border,
+div.rounded-lg.border.bg-white {
+  border-radius: 1.1rem;
+  box-shadow: var(--sombra);
+}
+
+/* Campos de las pantallas que no usan el componente Campo */
+input.rounded-md,
+select.rounded-md,
+textarea.rounded-md {
+  border-radius: 0.75rem;
+}
+
+@keyframes flotar {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--giro));
+  }
+  50% {
+    transform: translateY(-14px) rotate(var(--giro));
+  }
+}
+.letra-flotante {
+  animation: flotar 9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .letra-flotante {
+    animation: none;
+  }
+}
+
+/* Barras de desplazamiento finas y del color del tema */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--borde-fuerte) transparent;
 }
