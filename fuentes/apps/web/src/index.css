@@ -251,3 +251,9 @@ textarea.rounded-md {
     animation: none;
   }
 }
+
+/* Barras de desplazamiento finas y del color del tema */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--borde-fuerte) transparent;
+}

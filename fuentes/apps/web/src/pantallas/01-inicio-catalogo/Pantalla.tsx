@@ -27,7 +27,7 @@ export function InicioCatalogo() {
   const carrito = useCarrito();
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
+    <div className={`grid gap-6 ${sesion.rol === 'Cliente' ? 'lg:grid-cols-[1fr_18rem]' : ''}`}>
       <div className="min-w-0 space-y-6">
         {/* RF-01.6 Accesos rápidos */}
         <header className="flex items-center justify-between gap-3">

@@ -90,7 +90,7 @@ export function Layout() {
         if (items.length === 0) return null;
         return (
           <div key={g} className="flex flex-col gap-0.5">
-            <p className="mx-3 mt-3 mb-1 text-[10.5px] font-semibold tracking-[0.12em] text-sub uppercase">{g}</p>
+            <p className="mx-3 mt-2.5 mb-1 text-[10.5px] font-semibold tracking-[0.12em] text-sub uppercase">{g}</p>
             {items.map((m) => {
               const Icono = ICONOS[m.ruta] ?? BookOpen;
               return (
@@ -99,7 +99,7 @@ export function Layout() {
                   to={m.ruta}
                   end
                   className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] transition ${
+                    `flex items-center gap-3 rounded-xl px-3 py-[7px] text-[13px] leading-tight whitespace-nowrap transition ${
                       isActive ? 'bg-boton font-semibold text-boton-texto shadow-sm' : 'text-texto hover:bg-stone-50'
                     }`
                   }
@@ -107,7 +107,7 @@ export function Layout() {
                   {({ isActive }) => (
                     <>
                       <Icono size={17} className={isActive ? '' : 'text-icono'} />
-                      <span>{m.etiqueta}</span>
+                      <span className="truncate">{m.etiqueta}</span>
                       {m.ruta === '/notificaciones' && contador(noLeidas)}
                     </>
                   )}
@@ -121,7 +121,7 @@ export function Layout() {
   );
 
   const panel = (
-    <div className="flex h-full flex-col gap-4">
+    <div className="flex h-full flex-col gap-3">
       <Link to="/" className="flex items-center gap-3 px-1">
         <img src="/logo.png" alt="" className="w-10" />
         <span className="font-serif text-[13px] font-semibold tracking-[0.16em] text-cafe">
@@ -129,30 +129,33 @@ export function Layout() {
         </span>
       </Link>
 
-      <div className="flex items-center gap-3 rounded-2xl bg-stone-50 p-2.5">
-        <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border border-borde bg-stone-100">
-          <img src="/avatar.png" alt="" className="w-8" />
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold">{sesion.nombre}</span>
-          <span className="block text-xs text-sub">{sesion.rol}</span>
-        </span>
-      </div>
 
       <div className="-mx-1 flex-1 overflow-y-auto px-1">{navegacion}</div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-borde pt-3">
-        <button type="button" onClick={cerrarSesion} className="flex items-center gap-2 rounded-xl px-2 py-2 text-sm text-sub hover:text-texto">
-          <LogOut size={16} /> Cerrar sesión
-        </button>
-        <SelectorTema />
+      <div className="space-y-2.5 border-t border-borde pt-3">
+        <div className="flex items-center gap-3 rounded-2xl bg-stone-50 p-2">
+          <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full border border-borde bg-stone-100">
+            <img src="/avatar.png" alt="" className="w-7" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold">{sesion.nombre}</span>
+            <span className="block text-xs text-sub">{sesion.rol}</span>
+          </span>
+          <button type="button" onClick={cerrarSesion} aria-label="Cerrar sesión" title="Cerrar sesión" className="grid h-8 w-8 place-items-center rounded-lg text-sub hover:bg-stone-100 hover:text-texto">
+            <LogOut size={16} />
+          </button>
+        </div>
+        <div className="flex items-center justify-between px-1">
+          <span className="text-xs text-sub">Tema</span>
+          <SelectorTema />
+        </div>
       </div>
     </div>
   );
 
   return (
     <div className="min-h-screen md:flex">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-borde bg-tarjeta px-4 py-5 md:block">{panel}</aside>
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-borde bg-tarjeta px-3.5 py-4 md:block">{panel}</aside>
 
       <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-borde bg-tarjeta px-4 py-3 md:hidden">
         <img src="/logo.png" alt="" className="w-8" />
