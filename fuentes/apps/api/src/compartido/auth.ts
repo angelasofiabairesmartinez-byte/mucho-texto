@@ -14,8 +14,13 @@ export const googleActivo = Boolean(googleClientId && googleClientSecret);
 export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
-  // 4173: versión compilada de la web (vite preview, PWA)
-  trustedOrigins: [process.env.WEB_URL ?? 'http://localhost:5173', 'http://localhost:4173'],
+  // 4173: versión compilada de la web (vite preview, PWA).
+  // *.trycloudflare.com: túnel para abrir la app desde un celular (solo fuera de producción).
+  trustedOrigins: [
+    process.env.WEB_URL ?? 'http://localhost:5173',
+    'http://localhost:4173',
+    ...(process.env.NODE_ENV === 'production' ? [] : ['https://*.trycloudflare.com']),
+  ],
 
   database: prismaAdapter(prisma, { provider: 'sqlserver' }),
 

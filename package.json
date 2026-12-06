@@ -15,7 +15,9 @@
     "db:check": "node scripts/generar-script-completo.mjs --check",
     "db:reiniciar": "docker compose run --rm db-init",
     "db:pruebas": "docker compose run --rm -e PRUEBAS=1 db-init",
-    "verificar": "pnpm db:check && pnpm tipos && pnpm build"
+    "verificar": "pnpm db:check && pnpm tipos && pnpm build",
+    "web:celular": "pnpm --filter @muchotexto/shared build && pnpm --filter @muchotexto/web build && pnpm --filter @muchotexto/web preview",
+    "tunel": "cloudflared tunnel --url http://localhost:4173"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
