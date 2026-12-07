@@ -1,0 +1,20 @@
+# Caddy saca solo el certificado https de Let's Encrypt para el dominio.
+{$DOMINIO} {
+	encode zstd gzip
+
+	# Todo lo que empieza con /api lo atiende la API
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	# El resto son las pantallas de React (y el manual en /manual)
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	# El service worker no se guarda en caché, así la app instalada se actualiza sola
+	@sw path /sw.js
+	header @sw Cache-Control "no-cache"
+}

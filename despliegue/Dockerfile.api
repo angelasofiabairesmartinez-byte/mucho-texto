@@ -1,0 +1,20 @@
+# API de Mucho Texto para el servidor (Express + Prisma).
+FROM node:22-bookworm-slim
+RUN corepack enable
+WORKDIR /app
+
+# Primero solo los package.json, para reutilizar la caché si no cambian las dependencias
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY fuentes/packages/shared/package.json fuentes/packages/shared/
+COPY fuentes/apps/api/package.json fuentes/apps/api/
+COPY fuentes/apps/web/package.json fuentes/apps/web/
+RUN pnpm install --frozen-lockfile --filter "@muchotexto/api..."
+
+COPY fuentes/packages/shared fuentes/packages/shared
+COPY fuentes/apps/api fuentes/apps/api
+RUN pnpm --filter @muchotexto/shared build && pnpm --filter @muchotexto/api build
+
+WORKDIR /app/fuentes/apps/api
+ENV NODE_ENV=production
+EXPOSE 3000
+CMD ["node", "dist/servidor.js"]
