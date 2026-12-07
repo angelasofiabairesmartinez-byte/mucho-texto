@@ -1,0 +1,9 @@
+# Lo que no se manda a Docker al construir las imágenes del servidor
+**/node_modules
+**/dist
+fuentes/apps/api/src/generated
+.git
+.env
+almacen
+documentacion
+cloudflared.exe
