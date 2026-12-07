@@ -12,6 +12,7 @@ import {
   clienteCaja,
   clienteMostrador,
   clientePorCredencial,
+  consultarFactura,
   detalleCliente,
   editarCliente,
   eliminarCliente,
@@ -129,6 +130,15 @@ documentar({
 rutasMostrador.get('/caja/clientes/:id/multas', requiereRol(...CAJA), async (req, res) => {
   const { id } = ParametroId.parse(req.params);
   res.json({ ok: true, data: await multasCliente(id) });
+});
+
+documentar({
+  metodo: 'get', ruta: '/api/facturas/:id', modulo: 'Caja', params: ParametroId,
+  resumen: 'Consultar una factura por su número: detalle, descuentos, impuestos y pagos (RF-15.7 · vw_facturas)',
+});
+rutasMostrador.get('/facturas/:id', requiereRol(...CAJA), async (req, res) => {
+  const { id } = ParametroId.parse(req.params);
+  res.json({ ok: true, data: await consultarFactura(id) });
 });
 
 documentar({

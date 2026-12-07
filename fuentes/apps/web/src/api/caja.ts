@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ClienteCaja,
   CobrarVenta,
+  FacturaConsulta,
   LibroCaja,
   MultaPendiente,
   OpcionesCaja,
@@ -114,5 +115,15 @@ export function usePagarMulta() {
       qc.invalidateQueries({ queryKey: ['mostrador'] });
       qc.invalidateQueries({ queryKey: ['empleado'] });
     },
+  });
+}
+
+// RF-15.7 · Consultar una factura ya emitida por su número
+export function useFacturaConsulta(facturaId: number | null) {
+  return useQuery({
+    queryKey: ['caja', 'factura', facturaId],
+    enabled: facturaId !== null,
+    retry: false,
+    queryFn: () => pedir<FacturaConsulta>(`/facturas/${facturaId}`),
   });
 }
