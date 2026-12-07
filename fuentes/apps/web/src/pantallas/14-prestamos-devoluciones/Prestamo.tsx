@@ -60,7 +60,10 @@ export function Prestamo() {
       onSuccess: (e) => {
         const actuales = form.getValues('ejemplares');
         if (actuales.includes(e.ejemplar_id)) return setAviso(`"${e.titulo}" ya está en la lista.`);
-        if (e.estado !== 'Disponible') return setAviso(`"${e.titulo}" no se puede prestar: está ${e.estado.toLowerCase()}.`);
+        // Un ejemplar Reservado solo se presta al cliente que lo apartó
+        const apartadoParaEl = cliente.data?.apartados.some((a) => a.ejemplar_id === e.ejemplar_id) ?? false;
+        if (e.estado !== 'Disponible' && !(e.estado === 'Reservado' && apartadoParaEl))
+          return setAviso(`"${e.titulo}" no se puede prestar: está ${e.estado.toLowerCase()}.`);
         setDetalles((d) => ({ ...d, [e.ejemplar_id]: e }));
         form.setValue('ejemplares', [...actuales, e.ejemplar_id], { shouldValidate: form.formState.isSubmitted });
       },
@@ -105,6 +108,33 @@ export function Prestamo() {
       {puedePrestar && (
         <Tarjeta titulo="2. Libros a prestar">
           <div className="space-y-3">
+            {/* Lo que el cliente apartó en línea o reservó: se agrega con un toque */}
+            {(cliente.data?.apartados.length ?? 0) > 0 && (
+              <div className="rounded-xl border border-borde bg-campo p-3">
+                <p className="mb-2 text-sm font-semibold text-etiqueta">Apartados para este cliente</p>
+                <ul className="space-y-2">
+                  {cliente.data!.apartados.map((a) => (
+                    <li key={a.reserva_id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{a.titulo}</p>
+                        <p className="text-xs text-sub">
+                          {a.tipo === 'S' ? 'Solicitud en línea' : 'Reserva'} · Ejemplar {a.codigo_barras}
+                          {a.sucursal ? ` · ${a.sucursal}` : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={ids.includes(a.ejemplar_id) || buscar.isPending}
+                        onClick={() => agregar(a.codigo_barras)}
+                        className="rounded-lg border border-borde px-3 py-1 text-sm disabled:opacity-50"
+                      >
+                        {ids.includes(a.ejemplar_id) ? 'En la lista' : 'Agregar'}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <EscanerCodigo
               etiqueta="Código del ejemplar"
               placeholder="Escanea el código de barras o escribe el número"
