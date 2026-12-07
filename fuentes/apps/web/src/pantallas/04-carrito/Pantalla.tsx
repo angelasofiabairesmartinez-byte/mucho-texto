@@ -168,6 +168,7 @@ export function Carrito() {
                     </option>
                   ))}
                 </select>
+                <span className="mt-1.5 block text-xs text-sub">Aquí salen los descuentos de tu tipo de cliente y de la categoría de tus libros. Cupones y promociones generales se aplican en caja.</span>
               </label>
 
               {/* RF-04.4 Forma de pago */}

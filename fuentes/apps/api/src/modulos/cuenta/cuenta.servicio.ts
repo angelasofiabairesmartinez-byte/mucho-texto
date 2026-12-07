@@ -293,6 +293,9 @@ export async function solicitarPrestamo(
 // ------------------------------------------------------------
 // Pantalla 04 · Carrito y pago (RF-04.2 a RF-04.7)
 // ------------------------------------------------------------
+// En línea solo se ofrecen los descuentos que el sistema puede comprobar solo:
+// los del tipo de cliente y los de la categoría de los libros. Los generales
+// (cupones, empleados, campañas) se aplican en caja, donde el empleado verifica.
 export async function opcionesCompra(clienteId: number, libros: number[]): Promise<OpcionesCompra> {
   const lista = JSON.stringify(libros);
   const descuentos = await prisma.$queryRaw<
@@ -307,6 +310,7 @@ export async function opcionesCompra(clienteId: number, libros: number[]): Promi
       AND d.fecha_inicio <= CAST(GETDATE() AS DATE)
       AND (d.fecha_fin IS NULL OR d.fecha_fin >= CAST(GETDATE() AS DATE))
       AND (d.tipo_cliente_id IS NULL OR d.tipo_cliente_id = c.tipo_cliente_id)
+      AND (d.tipo_cliente_id IS NOT NULL OR d.categoria_id IS NOT NULL)
     ORDER BY d.valor DESC, d.nombre`;
   const [impuesto] = await prisma.$queryRaw<{ impuesto_id: number; nombre: string; porcentaje: unknown }[]>`
     SELECT i.id AS impuesto_id, i.nombre, i.porcentaje FROM dbo.impuesto i WHERE i.id = ${IMPUESTO_VENTA}`;
