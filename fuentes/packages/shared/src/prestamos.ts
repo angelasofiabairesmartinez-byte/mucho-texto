@@ -64,6 +64,9 @@ export type ClienteMostrador = {
   multas_pendientes: number;
   puede_prestar: boolean;
   motivo_bloqueo: string | null;
+  // Ejemplares apartados para el cliente (sus reservas o solicitudes en línea pendientes):
+  // el bibliotecario los agrega al préstamo cuando el cliente llega a retirarlos
+  apartados: { reserva_id: number; ejemplar_id: number; codigo_barras: string; titulo: string; sucursal: string | null; tipo: string }[];
 };
 
 // GET /api/ejemplares/:codigo

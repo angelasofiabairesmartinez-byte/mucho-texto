@@ -276,7 +276,22 @@ function motivoBloqueo(c: FilaCliente): string | null {
   return null;
 }
 
-function aMostrador(c: FilaCliente): ClienteMostrador {
+// Ejemplares apartados para el cliente: reservas y solicitudes PENDIENTES con ejemplar
+async function apartadosDe(clienteId: number): Promise<ClienteMostrador['apartados']> {
+  const filas = await prisma.$queryRaw<
+    { reserva_id: number; ejemplar_id: number; codigo_barras: string; titulo: string; sucursal: string | null; tipo: string }[]
+  >`
+    SELECT r.id AS reserva_id, e.id AS ejemplar_id, e.codigo_barras, l.titulo, s.nombre AS sucursal, r.tipo FROM dbo.reserva r
+      INNER JOIN dbo.ejemplar e ON e.id = r.ejemplar_id
+      INNER JOIN dbo.libro l ON l.id = r.libro_id
+      LEFT JOIN dbo.sucursal s ON s.id = r.sucursal_id
+    WHERE r.cliente_id = ${clienteId}
+      AND r.estado = N'PENDIENTE'
+    ORDER BY r.fecha_reserva`;
+  return filas.map((f) => ({ ...f, reserva_id: Number(f.reserva_id), ejemplar_id: Number(f.ejemplar_id) }));
+}
+
+function aMostrador(c: FilaCliente, apartados: ClienteMostrador['apartados']): ClienteMostrador {
   const motivo = motivoBloqueo(c);
   return {
     cliente_id: c.cliente_id,
@@ -288,6 +303,7 @@ function aMostrador(c: FilaCliente): ClienteMostrador {
     multas_pendientes: c.multas_pendientes,
     puede_prestar: motivo === null,
     motivo_bloqueo: motivo,
+    apartados,
   };
 }
 
@@ -337,14 +353,15 @@ function aDetalle(c: FilaCliente): ClienteDetalle {
 // Pantalla 14 · Préstamos y devoluciones
 // ============================================================
 export async function clienteMostrador(clienteId: number) {
-  return aMostrador(await unCliente({ clienteId }));
+  const c = await unCliente({ clienteId });
+  return aMostrador(c, await apartadosDe(c.cliente_id));
 }
 
 // El QR del carnet trae el id de la credencial. Lo usan las pantallas 14, 15 y 16,
 // así que devuelve lo que necesita cada una.
 export async function clientePorCredencial(credencialId: number): Promise<ClienteMostrador & ClienteCaja> {
   const c = await unCliente({ credencialId });
-  return { ...aMostrador(c), ...aCaja(c) };
+  return { ...aMostrador(c, await apartadosDe(c.cliente_id)), ...aCaja(c) };
 }
 
 // Busca un ejemplar por su código de barras o por su número
