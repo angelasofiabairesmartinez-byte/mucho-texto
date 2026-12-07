@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { useSesion } from './sesion';
+import { puedeVer } from './permisos';
 import { Mensaje } from '../ui/Mensaje';
 import { Cargando } from '../ui/Cargando';
 
@@ -51,7 +52,7 @@ export function RutaProtegida({
     return <Cargando tipo="sesion" />;
   }
 
-  if (!roles.includes(sesion.rol) && sesion.rol !== 'Administrador') {
+  if (!puedeVer(roles, sesion.rol)) {
     return (
       <Mensaje tipo="error">
         No tienes permiso para ver esta pantalla.

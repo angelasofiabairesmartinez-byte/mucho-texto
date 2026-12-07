@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import type { CasoPorAtender } from '@muchotexto/shared';
 import { useInicioEmpleado } from '../../api/inicioEmpleado';
 import { useSesion } from '../../auth/sesion';
+import { puedeVer } from '../../auth/permisos';
 import { menu } from '../../layout/menu';
 import { Etiqueta } from '../../ui/Etiqueta';
 import { Mensaje } from '../../ui/Mensaje';
@@ -15,7 +16,7 @@ import { fecha } from '../../ui/formato';
 // RF-13.5 · Misma regla que el menú lateral (layout/Layout.tsx) y RutaProtegida
 function puedeAbrir(ruta: string, rol: string) {
   const item = menu.find((m) => m.ruta === ruta);
-  return !!item && (rol === 'Administrador' || item.roles.length === 0 || item.roles.includes(rol));
+  return !!item && puedeVer(item.roles, rol);
 }
 
 const tipos: Record<CasoPorAtender['tipo'], { texto: string; tono: 'neutro' | 'info' | 'exito' | 'aviso' }> = {

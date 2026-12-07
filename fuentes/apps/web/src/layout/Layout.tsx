@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { puedeVer } from '../auth/permisos';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import {
   Banknote,
@@ -68,7 +69,7 @@ export function Layout() {
     (m) =>
       m.ruta !== '/entrar' &&
       !m.ruta.includes(':') &&
-      (sesion.rol === 'Administrador' || m.roles.length === 0 || m.roles.includes(sesion.rol)),
+      puedeVer(m.roles, sesion.rol),
   );
   const actual = menu.find((m) => (m.ruta === '/' ? pathname === '/' : pathname === m.ruta || pathname.startsWith(`${m.ruta}/`)));
 

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { LibroFicha } from '@muchotexto/shared';
 import { useReservar, useSolicitarPrestamo } from '../../api/ficha';
 import { useCarrito } from '../../carrito/carrito';
+import { useSesion } from '../../auth/sesion';
 import { BookMarked, BookOpen, Headphones, ShoppingCart } from 'lucide-react';
 import { Boton } from '../../ui/Boton';
 import { Mensaje } from '../../ui/Mensaje';
@@ -20,6 +21,7 @@ function sucursalGuardada(): number | null {
   }
 }
 export function Acciones({ libro }: { libro: LibroFicha }) {
+  const sesion = useSesion();
   const solicitar = useSolicitarPrestamo(libro.libro_id);
   const reservar = useReservar(libro.libro_id);
   const carrito = useCarrito();
@@ -46,7 +48,11 @@ export function Acciones({ libro }: { libro: LibroFicha }) {
   return (
     <div className="space-y-3">
       {!cliente ? (
-        <Mensaje>Inicia sesión para pedir prestado, reservar o comprar.</Mensaje>
+        <Mensaje>
+          {sesion.autenticado
+            ? 'Pedir prestado, reservar y comprar se hace con una cuenta de cliente.'
+            : 'Inicia sesión para pedir prestado, reservar o comprar.'}
+        </Mensaje>
       ) : disponibles > 0 ? (
         <>
           {/* El cliente elige dónde retirarlo */}
