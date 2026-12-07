@@ -108,3 +108,23 @@ export const PagarMulta = z.object({
 
 export type PagarMulta = z.infer<typeof PagarMulta>;
 
+
+// GET /api/facturas/:id · RF-15.7 Consultar una factura ya emitida
+// (dbo.vw_facturas con su detalle y sus pagos)
+export type FacturaConsulta = {
+  factura_id: number;
+  fecha: string;
+  canal: string;
+  cliente_id: number | null;
+  cliente: string;
+  empleado: string;
+  subtotal: number;
+  descuento_total: number;
+  impuesto_total: number;
+  total: number;
+  total_pagado: number;
+  saldo_pendiente: number;
+  estado_pago: string;
+  lineas: { libro: string; cantidad: number; precio: number; descuento: number; impuesto: number; importe: number }[];
+  pagos: { forma: string; monto: number; referencia: string | null }[];
+};

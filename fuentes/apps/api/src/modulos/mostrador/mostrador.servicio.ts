@@ -12,6 +12,7 @@ import type {
   DatosCliente,
   EjemplarMostrador,
   EstadoCredencial,
+  FacturaConsulta,
   InicioEmpleado,
   LibroCaja,
   MovimientoCliente,
@@ -467,6 +468,51 @@ export async function librosCaja(empleadoId: number, buscar: string): Promise<Li
 
 export async function clienteCaja(clienteId: number) {
   return aCaja(await unCliente({ clienteId }));
+}
+
+// RF-15.7 · Una factura ya emitida con su detalle y sus pagos
+export async function consultarFactura(facturaId: number): Promise<FacturaConsulta> {
+  const [f] = await prisma.$queryRaw<
+    { factura_id: number; fecha: Date; canal: string; cliente_id: number | null; cliente: string; empleado: string; subtotal: unknown; descuento_total: unknown; impuesto_total: unknown; total: unknown; total_pagado: unknown; saldo_pendiente: unknown; estado_pago: string }[]
+  >`
+    SELECT f.factura_id, f.fecha, f.canal, f.cliente_id, f.cliente, f.empleado, f.subtotal, f.descuento_total, f.impuesto_total, f.total, f.total_pagado, f.saldo_pendiente, f.estado_pago FROM dbo.vw_facturas f
+    WHERE f.factura_id = ${facturaId}`;
+  if (!f) throw new ErrorApp(404, 'NO_ENCONTRADO', `No existe la factura N.º ${facturaId}.`);
+
+  const lineas = await prisma.$queryRaw<{ libro: string; cantidad: number; precio: unknown; descuento: unknown; impuesto: unknown }[]>`
+    SELECT l.titulo AS libro, d.cantidad, d.precio_unitario AS precio, d.descuento, d.monto_impuesto AS impuesto FROM dbo.detallefactura d
+      INNER JOIN dbo.libro l ON l.id = d.libro_id
+    WHERE d.factura_id = ${facturaId}
+    ORDER BY d.id`;
+
+  const pagos = await prisma.$queryRaw<{ forma: string; monto: unknown; referencia: string | null }[]>`
+    SELECT fp.nombre AS forma, p.monto, p.referencia FROM dbo.facturaformapago p
+      INNER JOIN dbo.formapago fp ON fp.id = p.forma_pago_id
+    WHERE p.factura_id = ${facturaId}`;
+
+  return {
+    factura_id: Number(f.factura_id),
+    fecha: new Date(f.fecha).toISOString(),
+    canal: f.canal,
+    cliente_id: numONulo(f.cliente_id),
+    cliente: f.cliente,
+    empleado: f.empleado,
+    subtotal: num(f.subtotal),
+    descuento_total: num(f.descuento_total),
+    impuesto_total: num(f.impuesto_total),
+    total: num(f.total),
+    total_pagado: num(f.total_pagado),
+    saldo_pendiente: num(f.saldo_pendiente),
+    estado_pago: f.estado_pago,
+    lineas: lineas.map((l) => {
+      const precio = num(l.precio);
+      const descuento = num(l.descuento);
+      const impuesto = num(l.impuesto);
+      const cantidad = Number(l.cantidad);
+      return { libro: l.libro, cantidad, precio, descuento, impuesto, importe: Math.round((precio * cantidad - descuento + impuesto) * 100) / 100 };
+    }),
+    pagos: pagos.map((p) => ({ forma: p.forma, monto: num(p.monto), referencia: p.referencia })),
+  };
 }
 
 // Una fila por multa PENDIENTE del cliente

@@ -1,16 +1,19 @@
 // Pantalla 15 · Caja (Bloque 4)
 // RF-15.1 Agregar libros · RF-15.2 Cliente de la venta · RF-15.3 Descuentos e impuestos
 // RF-15.4 Formas de pago · RF-15.5 Cobrar y emitir factura · RF-15.6 Cobro de multas
+// RF-15.7 Consultar factura
 import { useState } from 'react';
 import { useOpcionesCaja } from '../../api/caja';
 import { Mensaje } from '../../ui/Mensaje';
 import { Cargando } from '../../ui/Cargando';
+import { ConsultarFactura } from './ConsultarFactura';
 import { Multas } from './Multas';
 import { Venta } from './Venta';
 
 const pestanas = [
   { id: 'venta', texto: 'Venta' },
   { id: 'multas', texto: 'Multas' },
+  { id: 'factura', texto: 'Consultar factura' },
 ] as const;
 
 export function Caja() {
@@ -57,6 +60,9 @@ export function Caja() {
       </div>
       <div hidden={activa !== 'multas'}>
         <Multas key={multasDe?.vez ?? 0} opciones={opciones.data} codigoInicial={multasDe?.codigo} />
+      </div>
+      <div hidden={activa !== 'factura'}>
+        <ConsultarFactura />
       </div>
     </div>
   );
